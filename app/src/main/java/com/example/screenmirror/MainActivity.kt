@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var watching = false
     @Volatile private var socket: Socket? = null
     @Volatile private var sharing = false
+    @Volatile private var viewerConnected = false
 
     // ---- updater state ----
     private var pendingUpdate: UpdateInfo? = null
@@ -84,6 +85,26 @@ class MainActivity : AppCompatActivity() {
             awaitingInstallPermission = false
             downloadedApk?.let { UpdateManager.install(this, it) }
         }
+
+        // The service can die in the background (OOM, user force-stop, Android 14+
+        // policy) without this activity hearing about it. Sync the real state so the
+        // status pill doesn't stay stuck showing "sharing" when it actually isn't.
+        sharing = ScreenShareService.isRunning
+        viewerConnected = ScreenShareService.viewerConnected
+        refreshStatus()
+
+        // Live viewer-connect/disconnect updates while this screen is visible.
+        ScreenShareService.onViewerStateChanged = { connected ->
+            ui.post {
+                viewerConnected = connected
+                refreshStatus()
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        ScreenShareService.onViewerStateChanged = null
     }
 
     // ---------- Updater ----------
@@ -143,7 +164,11 @@ class MainActivity : AppCompatActivity() {
     private fun refreshStatus() {
         if (b.panelShare.visibility == android.view.View.VISIBLE) {
             if (sharing) {
-                setStatus(getString(R.string.status_sharing, localIp()), R.color.status_live)
+                val base = getString(R.string.status_sharing, localIp())
+                setStatus(
+                    if (viewerConnected) "$base · viewer watching" else base,
+                    R.color.status_live
+                )
             } else {
                 setStatus(getString(R.string.status_idle), R.color.status_idle)
             }
@@ -203,19 +228,24 @@ class MainActivity : AppCompatActivity() {
     private fun stopShare() {
         stopService(Intent(this, ScreenShareService::class.java))
         sharing = false
+        viewerConnected = false
         refreshStatus()
     }
 
     // ---------- Viewer side ----------
 
-    private val reconnectDelayMs = 2000L
+    private val reconnectMinDelayMs = 400L
+    private val reconnectMaxDelayMs = 5000L
 
     /**
      * Watching is a toggle of INTENT, not of a single connection: once the user taps
-     * Connect, this keeps retrying silently in the background (every
-     * [reconnectDelayMs]) across Wi-Fi blips or the sharing phone briefly going away,
-     * until the user taps Disconnect. None of this is visible on the sharing phone —
-     * it never learns when a viewer connects, drops, or retries.
+     * Connect, this keeps retrying silently in the background until the user taps
+     * Disconnect, across Wi-Fi blips or the sharing phone briefly going away. Retries
+     * back off from reconnectMinDelayMs up to reconnectMaxDelayMs so a genuinely down
+     * host doesn't get hammered, but a brief blip reconnects almost immediately.
+     * None of this is visible on the sharing phone — it never learns when a viewer
+     * connects, drops, or retries (only whether a viewer is currently connected,
+     * shown in its own notification/status).
      */
     private fun startWatch() {
         val host = b.ipInput.text?.toString()?.trim().orEmpty()
@@ -229,11 +259,13 @@ class MainActivity : AppCompatActivity() {
 
         Thread {
             var firstAttempt = true
+            var backoff = reconnectMinDelayMs
             while (watching) {
                 if (!firstAttempt) {
                     setStatus(getString(R.string.status_reconnecting), R.color.status_connecting)
-                    Thread.sleep(reconnectDelayMs)
+                    Thread.sleep(backoff)
                     if (!watching) break
+                    backoff = (backoff * 2).coerceAtMost(reconnectMaxDelayMs)
                 }
                 firstAttempt = false
                 setStatus(getString(R.string.status_connecting), R.color.status_connecting)
@@ -242,6 +274,7 @@ class MainActivity : AppCompatActivity() {
                     val s = Socket()
                     s.connect(InetSocketAddress(host, ScreenShareService.PORT), 5000)
                     socket = s
+                    backoff = reconnectMinDelayMs // reset now that we're live
                     ui.post {
                         setStatus(getString(R.string.status_connected, host), R.color.status_live)
                         b.previewEmptyGroup.visibility = android.view.View.GONE
