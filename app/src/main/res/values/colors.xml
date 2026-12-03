@@ -1,5 +1,5 @@
 <resources>
-    <color name="bg_page">#F5F8FF</color>
+    <color name="bg_page">#F2F5FC</color>
     <color name="surface">#FFFFFF</color>
     <color name="surface_alt">#EEF2FF</color>
 
@@ -10,11 +10,22 @@
     <color name="text_primary">#1A1F36</color>
     <color name="text_secondary">#6B7280</color>
     <color name="text_on_primary">#FFFFFF</color>
+    <color name="text_on_primary_dim">#D8DEFF</color>
 
-    <color name="outline">#DCE3F5</color>
+    <color name="outline">#E1E6F5</color>
 
     <color name="status_live">#2FB673</color>
     <color name="status_idle">#9AA3B8</color>
     <color name="status_warn">#E0584D</color>
     <color name="status_connecting">#D79A2C</color>
+
+    <!-- Glass / frosted treatment for the logo badge in the header -->
+    <color name="glass_fill">#33FFFFFF</color>
+    <color name="glass_fill_strong">#4DFFFFFF</color>
+    <color name="glass_stroke">#80FFFFFF</color>
+    <color name="glass_highlight">#99FFFFFF</color>
+
+    <color name="update_bg">#FFF2DA</color>
+    <color name="update_border">#F0C36B</color>
+    <color name="update_text">#8A5A00</color>
 </resources>

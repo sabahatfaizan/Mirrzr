@@ -7,7 +7,11 @@ One app, two roles.
 Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`).
 1. Open the repo's **Actions** tab, click the latest run, download **ScreenMirror-debug-apk**.
 2. Unzip, copy `app-debug.apk` to both phones, and install it (allow "install unknown apps").
-3. Or push a tag (`git tag v1.0 && git push origin v1.0`) and the APK is attached to a **Release**.
+3. Or push a tag (`git tag v1.1 && git push origin v1.1`) and the APK is attached to a **Release** — this is also what the in-app updater checks (see below).
+
+## In-app updater
+The app checks `github.com/sabahatfaizan/Mirrzr`'s latest Release on launch. If the tag is newer than the installed version, a banner offers **Update**: it downloads the release APK and hands it to Android's own installer. Android requires a one-tap "install this app" confirmation the first time (same kind of OS safety prompt as the screen-capture consent) — after that it won't ask again for future updates.
+To ship an update: bump `versionCode`/`versionName` in `app/build.gradle.kts`, push to `main`, then `git tag vX.Y && git push origin vX.Y`. Every build is signed with the committed `keystore/debug.keystore`, so updates install over the old copy instead of needing a reinstall.
 
 ## Run it from source
 1. Android Studio -> Open -> select the `mirrzr` folder. Let Gradle sync.

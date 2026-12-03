@@ -7,10 +7,13 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.example.screenmirror.databinding.ActivityMainBinding
@@ -25,7 +28,8 @@ import java.net.Socket
  *  - Share tab: starts ScreenShareService on THIS phone (the phone being watched)
  *  - Watch tab: connects to another phone running this app and shows its screen live
  *
- * Both phones must be on the same Wi-Fi network.
+ * Both phones must be on the same Wi-Fi network. A built-in updater checks
+ * GitHub Releases for a newer build on launch (see UpdateManager).
  */
 class MainActivity : AppCompatActivity() {
 
@@ -39,6 +43,12 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var watching = false
     @Volatile private var socket: Socket? = null
     @Volatile private var sharing = false
+
+    // ---- updater state ----
+    private var pendingUpdate: UpdateInfo? = null
+    private var downloadedApk: Uri? = null
+    private var downloading = false
+    private var awaitingInstallPermission = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +70,63 @@ class MainActivity : AppCompatActivity() {
         b.btnConnect.setOnClickListener { startWatch() }
         b.btnDisconnect.setOnClickListener { stopWatch() }
 
+        b.btnUpdate.setOnClickListener { onUpdateTapped() }
+        b.btnUpdateLater.setOnClickListener { b.updateBanner.visibility = android.view.View.GONE }
+
         refreshStatus()
+        UpdateManager.check(this) { info -> if (info != null) showUpdateBanner(info) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Returning from the "allow installs from this app" settings screen.
+        if (awaitingInstallPermission && UpdateManager.canInstall(this)) {
+            awaitingInstallPermission = false
+            downloadedApk?.let { UpdateManager.install(this, it) }
+        }
+    }
+
+    // ---------- Updater ----------
+
+    private fun showUpdateBanner(info: UpdateInfo) {
+        pendingUpdate = info
+        b.updateSubtitle.text = getString(R.string.update_subtitle, info.versionName)
+        b.updateBanner.visibility = android.view.View.VISIBLE
+    }
+
+    private fun onUpdateTapped() {
+        val existing = downloadedApk
+        if (existing != null) {
+            attemptInstall(existing)
+            return
+        }
+        val info = pendingUpdate ?: return
+        if (downloading) return
+        downloading = true
+        b.btnUpdate.text = getString(R.string.btn_update_downloading)
+        b.btnUpdate.isEnabled = false
+
+        UpdateManager.download(this, info) { uri ->
+            downloading = false
+            b.btnUpdate.isEnabled = true
+            b.btnUpdate.text = getString(R.string.btn_update)
+            if (uri == null) {
+                Toast.makeText(this, getString(R.string.update_failed), Toast.LENGTH_SHORT).show()
+                return@download
+            }
+            downloadedApk = uri
+            attemptInstall(uri)
+        }
+    }
+
+    private fun attemptInstall(uri: Uri) {
+        if (!UpdateManager.canInstall(this)) {
+            awaitingInstallPermission = true
+            Toast.makeText(this, getString(R.string.update_allow_installs), Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        UpdateManager.install(this, uri)
     }
 
     // ---------- Status pill ----------
@@ -178,7 +244,7 @@ class MainActivity : AppCompatActivity() {
                     socket = s
                     ui.post {
                         setStatus(getString(R.string.status_connected, host), R.color.status_live)
-                        b.previewEmpty.visibility = android.view.View.GONE
+                        b.previewEmptyGroup.visibility = android.view.View.GONE
                         b.previewImage.visibility = android.view.View.VISIBLE
                     }
 
@@ -206,7 +272,7 @@ class MainActivity : AppCompatActivity() {
         val s = socket
         socket = null
         if (s != null) Thread { try { s.close() } catch (_: Exception) {} }.start()
-        b.previewEmpty.visibility = android.view.View.VISIBLE
+        b.previewEmptyGroup.visibility = android.view.View.VISIBLE
         b.previewImage.visibility = android.view.View.GONE
         setStatus(getString(R.string.status_watch_idle), R.color.status_idle)
     }

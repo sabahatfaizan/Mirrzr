@@ -11,11 +11,29 @@ android {
         applicationId = "com.example.screenmirror"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+        buildConfigField("String", "GITHUB_OWNER", "\"sabahatfaizan\"")
+        buildConfigField("String", "GITHUB_REPO", "\"Mirrzr\"")
+    }
+
+    // A fixed debug keystore, committed to the repo, so every build from GitHub
+    // Actions (or from Android Studio) is signed the same way. Without this, a
+    // freshly-generated debug key on each CI run would make the in-app updater's
+    // installs fail with "App not installed" / signature mismatch.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("$rootDir/keystore/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
         }
@@ -30,6 +48,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 

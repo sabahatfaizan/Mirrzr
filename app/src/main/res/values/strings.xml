@@ -26,4 +26,12 @@
     <string name="status_disconnected">Disconnected</string>
 
     <string name="preview_empty">The live screen will appear here</string>
+
+    <string name="update_title">Update available</string>
+    <string name="update_subtitle">Version %1$s is ready</string>
+    <string name="btn_update">Update</string>
+    <string name="btn_update_later">Later</string>
+    <string name="btn_update_downloading">Downloading…</string>
+    <string name="update_allow_installs">Allow Mirrzr to install updates, then tap Update again</string>
+    <string name="update_failed">Couldn\'t download the update</string>
 </resources>
