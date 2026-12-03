@@ -36,6 +36,11 @@ import java.net.Socket
  *  2. A visible notification for as long as capture is running (the
  *     mediaProjection foreground-service type mandates one). It's kept to
  *     the minimum Android allows: low importance, no sound, no extra text.
+ *
+ * Note: the consent dialog is only shown once per "Start sharing" tap. This
+ * service keeps MediaProjection/VirtualDisplay alive across viewer connects
+ * and disconnects (it just loops on ServerSocket.accept()), so a viewer
+ * reconnecting after a Wi-Fi blip never triggers a new consent prompt.
  */
 class ScreenShareService : Service() {
 
@@ -47,6 +52,21 @@ class ScreenShareService : Service() {
         private const val TARGET_WIDTH = 540   // frame width sent to the viewer
         private const val FRAME_INTERVAL_MS = 100L // ~10 fps
         private const val JPEG_QUALITY = 55
+        private const val NOTIF_ID = 1
+
+        /** True while this service is actually alive and capturing. Lets the
+         *  activity notice if Android killed the service out from under it,
+         *  instead of the UI staying stuck showing "sharing". */
+        @Volatile var isRunning = false
+            private set
+
+        /** True while a viewer is currently connected and being served frames. */
+        @Volatile var viewerConnected = false
+            private set
+
+        /** Set by MainActivity while it's in the foreground to get live
+         *  viewer-connect/disconnect updates without needing a broadcast. */
+        var onViewerStateChanged: ((Boolean) -> Unit)? = null
     }
 
     private var projection: MediaProjection? = null
@@ -54,6 +74,7 @@ class ScreenShareService : Service() {
     private var reader: ImageReader? = null
     private var server: ServerSocket? = null
     private var captureThread: HandlerThread? = null
+    private lateinit var notificationManager: NotificationManager
 
     @Volatile private var latest: ByteArray? = null
     @Volatile private var frameId = 0L
@@ -74,33 +95,48 @@ class ScreenShareService : Service() {
         startAsForeground()
         startCapture(code, data)
         startServer()
+        isRunning = true
         return START_NOT_STICKY
     }
 
     private fun startAsForeground() {
-        val nm = getSystemService(NotificationManager::class.java)
+        notificationManager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(CHANNEL_ID, "Screen sharing", NotificationManager.IMPORTANCE_LOW)
         channel.setSound(null, null)
         channel.enableVibration(false)
-        nm.createNotificationChannel(channel)
+        notificationManager.createNotificationChannel(channel)
 
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIF_ID, buildNotification(false), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        } else {
+            startForeground(NOTIF_ID, buildNotification(false))
+        }
+    }
+
+    private fun buildNotification(viewerIsConnected: Boolean): Notification {
         val stopIntent = PendingIntent.getService(
             this, 0,
             Intent(this, ScreenShareService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Mirrzr is sharing this screen")
+        val title = if (viewerIsConnected) {
+            "Mirrzr is sharing this screen — viewer connected"
+        } else {
+            "Mirrzr is sharing this screen"
+        }
+        return Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle(title)
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setOngoing(true)
             .addAction(0, "Stop", stopIntent)
             .build()
+    }
 
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        } else {
-            startForeground(1, notification)
-        }
+    /** Updates the notification in place and notifies the activity, if it's listening. */
+    private fun setViewerConnected(connected: Boolean) {
+        viewerConnected = connected
+        notificationManager.notify(NOTIF_ID, buildNotification(connected))
+        onViewerStateChanged?.invoke(connected)
     }
 
     private fun startCapture(resultCode: Int, data: Intent) {
@@ -179,6 +215,7 @@ class ScreenShareService : Service() {
     }
 
     private fun serve(client: Socket) {
+        setViewerConnected(true)
         try {
             val out = DataOutputStream(client.getOutputStream().buffered())
             var sent = -1L
@@ -198,10 +235,14 @@ class ScreenShareService : Service() {
             // viewer disconnected
         } finally {
             try { client.close() } catch (_: Exception) {}
+            setViewerConnected(false)
         }
     }
 
     override fun onDestroy() {
+        isRunning = false
+        viewerConnected = false
+        onViewerStateChanged = null
         try { server?.close() } catch (_: Exception) {}
         display?.release()
         reader?.close()
