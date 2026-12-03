@@ -18,16 +18,17 @@
         android:paddingTop="30dp"
         android:paddingBottom="24dp">
 
-        <!-- Frosted glass badge around the (mirrored) logo mark -->
+        <!-- The logo itself carries the glass/frosted treatment (baked into the PNG);
+             this container just gives it a soft rounded drop shadow on the gradient. -->
         <FrameLayout
-            android:layout_width="60dp"
-            android:layout_height="60dp"
-            android:background="@drawable/bg_glass_badge"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_badge_shadow"
             android:elevation="6dp">
 
             <ImageView
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
                 android:layout_gravity="center"
                 android:src="@drawable/logo_mark"
                 android:contentDescription="@string/app_name" />
