@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">Mirrzr</string>
+    <string name="tagline">Live phone mirroring, on your network</string>
+
+    <string name="tab_share">Share</string>
+    <string name="tab_watch">Watch</string>
+
+    <string name="share_title">Share this phone\'s screen</string>
+    <string name="share_body">Start sharing, then enter this phone\'s address on the other device. Android will ask you to confirm once, and shows a notification the whole time sharing is on — that\'s a safety rule from Android, not something this app can hide.</string>
+    <string name="btn_start_share">Start sharing</string>
+    <string name="btn_stop_share">Stop</string>
+
+    <string name="watch_title">Watch another phone</string>
+    <string name="watch_body">Enter the address shown on the sharing phone. Both phones need to be on the same Wi-Fi.</string>
+    <string name="hint_ip">Address, e.g. 192.168.0.12</string>
+    <string name="btn_connect">Connect</string>
+    <string name="btn_disconnect">Disconnect</string>
+
+    <string name="status_idle">Not sharing</string>
+    <string name="status_sharing">Sharing · address %1$s</string>
+    <string name="status_watch_idle">Not connected</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_reconnecting">Reconnecting…</string>
+    <string name="status_connected">Live · %1$s</string>
+    <string name="status_denied">Screen sharing wasn\'t allowed</string>
+    <string name="status_disconnected">Disconnected</string>
+
+    <string name="preview_empty">The live screen will appear here</string>
+</resources>

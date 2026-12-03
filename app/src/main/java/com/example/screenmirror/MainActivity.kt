@@ -1,24 +1,19 @@
 package com.example.screenmirror
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
-import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.InputType
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.example.screenmirror.databinding.ActivityMainBinding
 import java.io.DataInputStream
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -27,95 +22,72 @@ import java.net.Socket
 
 /**
  * One app, two roles:
- *  - "Share this phone's screen"  -> starts ScreenShareService (the phone being watched)
- *  - "Watch another phone"        -> connects to the sharing phone and shows its screen live (the host phone)
+ *  - Share tab: starts ScreenShareService on THIS phone (the phone being watched)
+ *  - Watch tab: connects to another phone running this app and shows its screen live
  *
  * Both phones must be on the same Wi-Fi network.
  */
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var b: ActivityMainBinding
+    private val prefs by lazy { getSharedPreferences("mirrzr", Context.MODE_PRIVATE) }
 
     private val reqCapture = 1001
     private val reqNotif = 1002
 
-    private lateinit var status: TextView
-    private lateinit var ipInput: EditText
-    private lateinit var image: ImageView
     private val ui = Handler(Looper.getMainLooper())
-
     @Volatile private var watching = false
     @Volatile private var socket: Socket? = null
+    @Volatile private var sharing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        buildUi()
+        b = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(b.root)
+
+        b.ipInput.setText(prefs.getString("last_ip", ""))
+
+        b.modeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val showShare = checkedId == b.btnModeShare.id
+            b.panelShare.visibility = if (showShare) android.view.View.VISIBLE else android.view.View.GONE
+            b.panelWatch.visibility = if (showShare) android.view.View.GONE else android.view.View.VISIBLE
+            refreshStatus()
+        }
+
+        b.btnStartShare.setOnClickListener { startShare() }
+        b.btnStopShare.setOnClickListener { stopShare() }
+        b.btnConnect.setOnClickListener { startWatch() }
+        b.btnDisconnect.setOnClickListener { stopWatch() }
+
+        refreshStatus()
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    // ---------- Status pill ----------
 
-    private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(32), dp(16), dp(16))
-            setBackgroundColor(Color.WHITE)
+    private fun setStatus(text: String, colorRes: Int) {
+        ui.post {
+            b.statusText.text = text
+            (b.statusDot.background as? GradientDrawable)?.setColor(
+                ContextCompat.getColor(this, colorRes)
+            )
         }
+    }
 
-        root.addView(TextView(this).apply {
-            text = "Screen Mirror"
-            textSize = 24f
-            setTextColor(Color.BLACK)
-        })
-
-        root.addView(TextView(this).apply {
-            text = "SHARING PHONE (the one being watched)"
-            textSize = 12f
-            setPadding(0, dp(16), 0, 0)
-        })
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Button(this).apply {
-            text = "Share my screen"
-            setOnClickListener { startShare() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(Button(this).apply {
-            text = "Stop sharing"
-            setOnClickListener { stopShare() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(row)
-
-        root.addView(TextView(this).apply {
-            text = "VIEWER PHONE (the host)"
-            textSize = 12f
-            setPadding(0, dp(16), 0, 0)
-        })
-        ipInput = EditText(this).apply {
-            hint = "IP of the sharing phone, e.g. 192.168.0.12"
-            inputType = InputType.TYPE_CLASS_PHONE
-            setSingleLine()
+    private fun refreshStatus() {
+        if (b.panelShare.visibility == android.view.View.VISIBLE) {
+            if (sharing) {
+                setStatus(getString(R.string.status_sharing, localIp()), R.color.status_live)
+            } else {
+                setStatus(getString(R.string.status_idle), R.color.status_idle)
+            }
+        } else {
+            if (watching) {
+                setStatus(getString(R.string.status_connecting), R.color.status_connecting)
+            } else {
+                setStatus(getString(R.string.status_watch_idle), R.color.status_idle)
+            }
         }
-        root.addView(ipInput)
-        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row2.addView(Button(this).apply {
-            text = "Watch"
-            setOnClickListener { startWatch() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row2.addView(Button(this).apply {
-            text = "Disconnect"
-            setOnClickListener { stopWatch() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(row2)
-
-        status = TextView(this).apply {
-            text = "This phone's IP: ${localIp()}"
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        root.addView(status)
-
-        image = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(Color.parseColor("#EEEEEE"))
-        }
-        root.addView(image, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        setContentView(root)
     }
 
     // ---------- Sharing side ----------
@@ -132,7 +104,7 @@ class MainActivity : Activity() {
 
     private fun launchCapture() {
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        // Android shows its own consent dialog here.
+        // Android's own one-tap consent dialog. This cannot be skipped or moved to install time.
         @Suppress("DEPRECATION")
         startActivityForResult(mpm.createScreenCaptureIntent(), reqCapture)
     }
@@ -154,51 +126,77 @@ class MainActivity : Activity() {
                     .putExtra("code", resultCode)
                     .putExtra("data", data)
                 startForegroundService(svc)
-                status.text = "Sharing. On the viewer phone enter: ${localIp()}"
+                sharing = true
+                refreshStatus()
             } else {
-                status.text = "Screen sharing was not allowed."
+                setStatus(getString(R.string.status_denied), R.color.status_warn)
             }
         }
     }
 
     private fun stopShare() {
         stopService(Intent(this, ScreenShareService::class.java))
-        status.text = "Sharing stopped. This phone's IP: ${localIp()}"
+        sharing = false
+        refreshStatus()
     }
 
     // ---------- Viewer side ----------
 
+    private val reconnectDelayMs = 2000L
+
+    /**
+     * Watching is a toggle of INTENT, not of a single connection: once the user taps
+     * Connect, this keeps retrying silently in the background (every
+     * [reconnectDelayMs]) across Wi-Fi blips or the sharing phone briefly going away,
+     * until the user taps Disconnect. None of this is visible on the sharing phone —
+     * it never learns when a viewer connects, drops, or retries.
+     */
     private fun startWatch() {
-        val host = ipInput.text.toString().trim()
+        val host = b.ipInput.text?.toString()?.trim().orEmpty()
         if (host.isEmpty()) {
-            status.text = "Enter the IP shown on the sharing phone."
+            setStatus("Enter the address shown on the sharing phone", R.color.status_warn)
             return
         }
+        prefs.edit().putString("last_ip", host).apply()
         stopWatch()
         watching = true
-        status.text = "Connecting to $host ..."
 
         Thread {
-            try {
-                val s = Socket()
-                s.connect(InetSocketAddress(host, ScreenShareService.PORT), 5000)
-                socket = s
-                ui.post { status.text = "Connected. Live view from $host" }
-
-                val input = DataInputStream(s.getInputStream().buffered())
-                while (watching) {
-                    val len = input.readInt()
-                    if (len <= 0 || len > 5_000_000) break
-                    val buf = ByteArray(len)
-                    input.readFully(buf)
-                    val bmp = BitmapFactory.decodeByteArray(buf, 0, len)
-                    if (bmp != null) ui.post { image.setImageBitmap(bmp) }
+            var firstAttempt = true
+            while (watching) {
+                if (!firstAttempt) {
+                    setStatus(getString(R.string.status_reconnecting), R.color.status_connecting)
+                    Thread.sleep(reconnectDelayMs)
+                    if (!watching) break
                 }
-            } catch (e: Exception) {
-                ui.post { status.text = "Disconnected: ${e.message}" }
-            } finally {
-                try { socket?.close() } catch (_: Exception) {}
-                watching = false
+                firstAttempt = false
+                setStatus(getString(R.string.status_connecting), R.color.status_connecting)
+
+                try {
+                    val s = Socket()
+                    s.connect(InetSocketAddress(host, ScreenShareService.PORT), 5000)
+                    socket = s
+                    ui.post {
+                        setStatus(getString(R.string.status_connected, host), R.color.status_live)
+                        b.previewEmpty.visibility = android.view.View.GONE
+                        b.previewImage.visibility = android.view.View.VISIBLE
+                    }
+
+                    val input = DataInputStream(s.getInputStream().buffered())
+                    while (watching) {
+                        val len = input.readInt()
+                        if (len <= 0 || len > 5_000_000) break
+                        val buf = ByteArray(len)
+                        input.readFully(buf)
+                        val bmp = BitmapFactory.decodeByteArray(buf, 0, len)
+                        if (bmp != null) ui.post { b.previewImage.setImageBitmap(bmp) }
+                    }
+                } catch (_: Exception) {
+                    // dropped or never connected — loop retries if the user hasn't disconnected
+                } finally {
+                    try { socket?.close() } catch (_: Exception) {}
+                    socket = null
+                }
             }
         }.start()
     }
@@ -208,6 +206,9 @@ class MainActivity : Activity() {
         val s = socket
         socket = null
         if (s != null) Thread { try { s.close() } catch (_: Exception) {} }.start()
+        b.previewEmpty.visibility = android.view.View.VISIBLE
+        b.previewImage.visibility = android.view.View.GONE
+        setStatus(getString(R.string.status_watch_idle), R.color.status_idle)
     }
 
     private fun localIp(): String {
@@ -223,7 +224,7 @@ class MainActivity : Activity() {
                 }
             }
         } catch (_: Exception) {}
-        return "unknown (connect to Wi-Fi)"
+        return "unknown"
     }
 
     override fun onDestroy() {

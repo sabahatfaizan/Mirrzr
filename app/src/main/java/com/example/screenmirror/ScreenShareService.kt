@@ -30,16 +30,23 @@ import java.net.Socket
  * and serves the frames over TCP to the viewer phone.
  *
  * Protocol: repeated [4-byte big-endian length][JPEG bytes].
+ *
+ * Android requires two things here that this app cannot remove:
+ *  1. The one-tap screen-capture consent dialog, shown when capture starts.
+ *  2. A visible notification for as long as capture is running (the
+ *     mediaProjection foreground-service type mandates one). It's kept to
+ *     the minimum Android allows: low importance, no sound, no extra text.
  */
 class ScreenShareService : Service() {
 
     companion object {
         const val PORT = 8080
         const val ACTION_STOP = "com.example.screenmirror.STOP"
+        const val EXTRA_STATE_CHANGED = "com.example.screenmirror.STATE_CHANGED"
         private const val CHANNEL_ID = "share"
         private const val TARGET_WIDTH = 540   // frame width sent to the viewer
         private const val FRAME_INTERVAL_MS = 100L // ~10 fps
-        private const val JPEG_QUALITY = 50
+        private const val JPEG_QUALITY = 55
     }
 
     private var projection: MediaProjection? = null
@@ -70,23 +77,24 @@ class ScreenShareService : Service() {
         return START_NOT_STICKY
     }
 
-    @Suppress("DEPRECATION")
     private fun startAsForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Screen sharing", NotificationManager.IMPORTANCE_LOW)
-        )
+        val channel = NotificationChannel(CHANNEL_ID, "Screen sharing", NotificationManager.IMPORTANCE_LOW)
+        channel.setSound(null, null)
+        channel.enableVibration(false)
+        nm.createNotificationChannel(channel)
+
         val stopIntent = PendingIntent.getService(
             this, 0,
             Intent(this, ScreenShareService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE
         )
         val notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Your screen is being shared")
-            .setContentText("Tap Stop to end sharing")
-            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setContentTitle("Mirrzr is sharing this screen")
+            .setSmallIcon(android.R.drawable.presence_video_online)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
+            .setSilent(true)
+            .addAction(0, "Stop", stopIntent)
             .build()
 
         if (Build.VERSION.SDK_INT >= 29) {
