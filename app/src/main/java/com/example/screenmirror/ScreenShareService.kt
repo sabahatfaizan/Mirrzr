@@ -93,7 +93,6 @@ class ScreenShareService : Service() {
             .setContentTitle("Mirrzr is sharing this screen")
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setOngoing(true)
-            .setSilent(true)
             .addAction(0, "Stop", stopIntent)
             .build()
 
