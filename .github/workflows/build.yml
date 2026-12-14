@@ -1,48 +1,26 @@
 name: Build APK
-
 on:
   push:
-    branches: [ main ]
-    tags: [ 'v*' ]
-  pull_request:
+    branches: [main]
   workflow_dispatch:
-
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
       - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Install (Expo picks matching versions)
+        run: |
+          npm install expo@latest --legacy-peer-deps
+          npx expo install react react-native expo-sqlite expo-image-picker expo-image-manipulator expo-status-bar react-native-safe-area-context typescript @types/react -- --legacy-peer-deps
+      - run: npm test
+      - run: npm run typecheck
+      - run: npx expo prebuild -p android --no-install
+      - run: cd android && ./gradlew assembleRelease
+      - uses: actions/upload-artifact@v4
         with:
-          distribution: temurin
-          java-version: 17
-
-      # Installs Gradle 8.7 directly, so no gradlew wrapper is needed in the repo.
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.7
-
-      - name: Build debug APK
-        run: gradle assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ScreenMirror-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-
-  # Publishes the APK as a GitHub Release when you push a tag like v1.0
-  release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ScreenMirror-debug-apk
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: app-debug.apk
+          name: MCQ-Grader-apk
+          path: android/app/build/outputs/apk/release/app-release.apk

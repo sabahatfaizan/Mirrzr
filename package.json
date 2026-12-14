@@ -1,0 +1,7 @@
+{
+  "name": "mcq-grader",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": { "start": "expo start", "test": "node --test test/*.test.ts", "typecheck": "tsc --noEmit" }
+}
