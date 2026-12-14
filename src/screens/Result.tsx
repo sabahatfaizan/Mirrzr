@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import * as Sharing from 'expo-sharing';
@@ -20,7 +20,7 @@ export default function Result({ exam, initial, initialUnclear, attemptId, taken
   const [id, setId] = useState(attemptId);
   const [saved, setSaved] = useState(!!attemptId);
   const [asking, setAsking] = useState<number>();
-  const card = useRef<View>(null);
+  const card = useRef<ComponentRef<typeof View>>(null);
   const r = score(key, picks, exam.total_q, exam.marks_per_q);
   const outOf = exam.total_q * exam.marks_per_q;
   const questions = Array.from({ length: exam.total_q }, (_, i) => i + 1)
