@@ -1,43 +1,78 @@
 import { useState } from 'react';
-import { Alert, Image, View } from 'react-native';
-import { Button, Card, T } from '../ui';
-import type { Exam, Picks } from '../db';
-import { getPhoto, readSheet } from '../api';
+import { Alert, Image, Pressable, View } from 'react-native';
+import { Button, Card, Chips, Icon, T, Title, c } from '../ui';
+import { getKey, listExams, saveAttempt, type Exam } from '../db';
+import { getPhoto, readSheet } from '../ai';
+import { score } from '../score.ts';
 
-export default function Scan({ exam, done }: { exam: Exam; done: (picks: Picks, unclear: number[]) => void }) {
+export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: number) => void; addKeys: () => void }) {
+  const [exam, setExam] = useState<Exam>();
+  const [board, setBoard] = useState('');
+  const [school, setSchool] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const exams = listExams();
+
   const add = async (camera: boolean) => {
     try {
       const img = await getPhoto(camera);
       if (img) setImages(i => [...i, img]);
     } catch (e) { Alert.alert('Photo failed', (e as Error).message); }
   };
-  const match = async () => {
+  const check = async () => {
+    if (!exam) return;
     setBusy(true);
     try {
-      const r = await readSheet(images, exam.total_q);
-      if (r.unclear.length > exam.total_q * 0.15)
-        Alert.alert('Retake the photo?', `${r.unclear.length} answers are unclear. Use better light, keep the sheet flat and move closer.`,
-          [{ text: 'Retake', onPress: () => setImages([]) }, { text: 'Fix by hand', onPress: () => done(r.picks, r.unclear) }]);
-      else done(r.picks, r.unclear);
+      const { picks, unclear } = await readSheet(images, exam.total);
+      const finish = () => done(exam, saveAttempt(exam.id, score(getKey(exam.id), picks, exam.total).correct, picks, unclear));
+      if (unclear.length > exam.total * 0.15)
+        Alert.alert('Photo is hard to read', `${unclear.length} answers are unclear. Retake it flat, in good light and closer.`,
+          [{ text: 'Retake', onPress: () => setImages([]) }, { text: 'Show result anyway', onPress: finish }]);
+      else finish();
     } catch (e) { Alert.alert('Scan failed', (e as Error).message); }
     finally { setBusy(false); }
   };
+
+  if (!exams.length) return (
+    <Card style={{ alignItems: 'center', gap: 14, padding: 28 }}>
+      <Icon name="file-document-outline" size={44} color={c.purple} />
+      <T center>Upload your answer keys first. Then you only need to scan.</T>
+      <Button title="Upload answer keys" onPress={addKeys} />
+    </Card>
+  );
+
+  if (!exam) return (
+    <>
+      <Title>Which exam is this?</Title>
+      <Chips all="All Boards" values={exams.map(e => e.board)} value={board} set={setBoard} />
+      <Chips all="All Schools" values={exams.map(e => e.school)} value={school} set={setSchool} />
+      {exams.filter(e => (!board || e.board === board) && (!school || e.school === school)).map(e => (
+        <Pressable key={e.id} onPress={() => setExam(e)}>
+          <Card>
+            <T bold size={16}>{e.title}</T>
+            <T color={c.dim} size={12}>{[e.board, e.school, e.subject, e.year, `${e.total} questions`].filter(Boolean).join(' · ')}</T>
+          </Card>
+        </Pressable>
+      ))}
+    </>
+  );
+
   return (
     <>
-      <Card>
-        <T bold size={18}>{exam.title}</T>
-        <T dim>Keep the sheet flat, well lit, all question numbers visible.</T>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {images.map((b, i) => <Image key={i} source={{ uri: `data:image/jpeg;base64,${b}` }} style={{ width: 90, height: 120, borderRadius: 8 }} />)}
-        </View>
-        <Button title="Take photo" disabled={busy} onPress={() => add(true)} />
-        <Button ghost title="Choose from gallery" disabled={busy} onPress={() => add(false)} />
-        {images.length > 0 && <Button ghost title="Clear photos" disabled={busy} onPress={() => setImages([])} />}
-      </Card>
-      <Button title={busy ? 'Reading your sheet…' : 'Match with key'} disabled={busy || !images.length} onPress={match} />
-      <Button ghost title="Enter my answers by hand" disabled={busy} onPress={() => done({}, [])} />
+      <Title>{exam.title}</Title>
+      <Pressable onPress={() => add(true)} disabled={busy}>
+        <Card style={{ alignItems: 'center', paddingVertical: 36, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.purple }}>
+          <Icon name="camera-outline" size={48} color={c.purple} />
+          <T bold size={16}>{images.length ? 'Add another page' : 'Scan your answer paper'}</T>
+          <T color={c.dim} size={12}>Flat, well lit, all question numbers visible</T>
+        </Card>
+      </Pressable>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {images.map((b, i) => <Image key={i} source={{ uri: `data:image/jpeg;base64,${b}` }} style={{ width: 90, height: 120, borderRadius: 8 }} />)}
+      </View>
+      <Button ghost icon="image-outline" title="Choose from gallery" disabled={busy} onPress={() => add(false)} />
+      {images.length > 0 && <Button ghost icon="close" title="Clear photos" disabled={busy} onPress={() => setImages([])} />}
+      <Button icon="check-decagram-outline" title={busy ? 'AI is checking your paper…' : 'Check my paper'} busy={busy} disabled={!images.length || images.length > 4} onPress={check} />
     </>
   );
 }

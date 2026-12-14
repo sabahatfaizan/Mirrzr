@@ -1,46 +1,55 @@
-import { Pressable, Text, TextInput, View, type TextInputProps, type ViewProps } from 'react-native';
-import * as Haptics from 'expo-haptics';
-import { useTheme, tone } from './theme';
-import { tr } from './i18n';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewProps } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
 
-export function Card({ style, ...p }: ViewProps) {
-  const t = useTheme();
-  return <View {...p} style={[{ backgroundColor: t.card, borderRadius: 14, padding: 14, gap: 8 }, style]} />;
+export const c = {
+  bg: '#141414', bar: '#1a1a1a', card: '#1f1f1f', head: '#2a2a2a', line: '#333333', text: '#f1f1f1', dim: '#9a9a9a',
+  purple: '#8e5cc4', purpleDeep: '#5b3785', purpleSoft: '#2a2033', green: '#14b81f', red: '#f85552', cyan: '#1fb6d5', mint: '#3ecf8e',
+  orange: '#f5874f', yellow: '#d8c53a', blue: '#5b93f0',
+};
+export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+export const Icon = ({ name, size = 22, color = c.text }: { name: IconName; size?: number; color?: string }) =>
+  <MaterialCommunityIcons name={name} size={size} color={color} />;
+
+export function T({ children, size = 14, color = c.text, bold, center, style }: { children: React.ReactNode; size?: number; color?: string; bold?: boolean; center?: boolean; style?: TextStyle }) {
+  return <Text style={[{ fontSize: size, color, fontWeight: bold ? '700' : '400', textAlign: center ? 'center' : 'auto' }, style]}>{children}</Text>;
 }
-export function T({ children, size = 15, dim, color, bold, center }: { children: React.ReactNode; size?: number; dim?: boolean; color?: string; bold?: boolean; center?: boolean }) {
-  const t = useTheme();
-  return <Text style={{ fontSize: size, color: color ?? (dim ? t.dim : t.text), fontWeight: bold ? '700' : '400', textAlign: center ? 'center' : 'auto' }}>{typeof children === 'string' ? tr(children) : children}</Text>;
-}
-export function Button({ title, onPress, disabled, ghost }: { title: string; onPress: () => void; disabled?: boolean; ghost?: boolean }) {
+export const Card = ({ style, ...p }: ViewProps) => <View {...p} style={[s.card, style]} />;
+export function Button({ title, onPress, disabled, busy, ghost, icon }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; ghost?: boolean; icon?: IconName }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button"
-      style={{ padding: 14, borderRadius: 12, alignItems: 'center', opacity: disabled ? 0.5 : 1, backgroundColor: ghost ? 'transparent' : tone.green, borderWidth: 1, borderColor: tone.green }}>
-      <Text style={{ fontWeight: '700', color: ghost ? tone.green : '#06210f' }}>{tr(title)}</Text>
+    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" android_ripple={{ color: '#ffffff22' }}
+      style={[s.button, ghost ? s.ghost : null, disabled && { opacity: 0.45 }]}>
+      {busy ? <ActivityIndicator color="#fff" size="small" /> : icon ? <Icon name={icon} size={18} /> : null}
+      <T bold>{title}</T>
     </Pressable>
   );
 }
-export function Input(p: TextInputProps) {
-  const t = useTheme();
-  return <TextInput placeholderTextColor={t.dim} {...p} style={[{ color: t.text, borderWidth: 1, borderColor: t.line, borderRadius: 10, padding: 10 }, p.style]} />;
-}
-export function Options({ picked, answer, onPick }: { picked: string | null | undefined; answer?: string; onPick: (l: 'A' | 'B' | 'C' | 'D') => void }) {
-  const t = useTheme();
+export const Input = (p: TextInputProps) => <TextInput placeholderTextColor={c.dim} {...p} style={[s.input, p.style]} />;
+
+export function Chips({ all, values, value, set }: { all: string; values: string[]; value: string; set: (v: string) => void }) {
+  const list = [...new Set(values.filter(Boolean))];
+  if (!list.length) return null;
   return (
-    <>
-      {(['A', 'B', 'C', 'D'] as const).map(l => {
-        const mine = picked === l;
-        const right = answer === l;
-        const fill = !mine ? 'transparent' : answer && !right ? tone.red : tone.grey;
-        return (
-          <Pressable key={l} onPress={() => { Haptics.selectionAsync(); onPick(l); }} accessibilityRole="button" accessibilityLabel={`Option ${l}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 6, borderRadius: 10, borderWidth: 1, borderColor: right ? tone.green : 'transparent' }}>
-            <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: t.line, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: mine ? '#fff' : t.text }}>{l}</Text>
-            </View>
-            {right && <Text style={{ color: tone.green }}>{`${tr('Correct')} ✓`}</Text>}
-          </Pressable>
-        );
-      })}
-    </>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {['', ...list].map(v => (
+        <Pressable key={v} onPress={() => set(v)} style={[s.chip, value === v && { backgroundColor: c.purple, borderColor: c.purple }]}>
+          <T size={13}>{v || all}</T>
+        </Pressable>
+      ))}
+    </View>
   );
 }
+export const Title = ({ children }: { children: string }) => (
+  <View style={{ alignItems: 'center', gap: 6, marginVertical: 6 }}>
+    <T size={19} bold>{children}</T>
+    <View style={{ width: 46, height: 2, backgroundColor: c.line }} />
+  </View>
+);
+
+const s = StyleSheet.create({
+  card: { backgroundColor: c.card, borderRadius: 12, padding: 14, gap: 8, elevation: 3 },
+  button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.purple, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 18 },
+  ghost: { backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep },
+  input: { color: c.text, backgroundColor: c.bar, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 11 },
+  chip: { borderWidth: 1, borderColor: c.line, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14 },
+});

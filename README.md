@@ -1,16 +1,11 @@
 # MCQ Grader
 
-Scans ticked MCQ answer sheets and scores them against a saved key. Spec: `SPEC.md`.
+1. Settings: paste your Anthropic API key (kept in encrypted storage on the phone).
+2. Answer Keys: upload a PDF, photo or text file of answers, tagged by board and school.
+3. Scan Answer Paper: pick the exam, photograph the sheet, get marks.
 
-## Get the APK
-Actions tab → latest **Build APK** run → download **MCQ-Grader-apk**.
-It is signed with Expo's debug key, which is fine for testing.
+The AI only reads the file and the paper. The marks are calculated by plain code.
 
-## Turn on scanning (Supabase)
-1. `supabase secrets set ANTHROPIC_API_KEY=... APP_TOKEN=<any long random text>`
-2. `supabase functions deploy read-sheet --no-verify-jwt`
-3. In the app, Settings: enter the function URL and the same APP_TOKEN.
+APK: Actions tab → latest **Build APK** run → **MCQ-Grader-apk**.
 
-Key entry, manual answers, scoring and history work without this.
-
-After server code changes, run step 2 again.
+`SPEC.md` is the original brief. The app now differs: no manual answer entry, and no backend server.

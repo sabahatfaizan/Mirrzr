@@ -1,101 +1,78 @@
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Pressable, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
-import * as Sharing from 'expo-sharing';
-import { captureRef } from 'react-native-view-shot';
-import Ask from './Ask';
-import { tr } from '../i18n';
-import { Button, Card, Options, T } from '../ui';
-import { tone } from '../theme';
-import { getKey, saveAttempt, type Exam, type Picks } from '../db';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Button, Card, Icon, T, c, type IconName } from '../ui';
+import { getAttempt, getKey, type Exam } from '../db';
 import { score, status, type Status } from '../score.ts';
 
-type Props = { exam: Exam; initial: Picks; initialUnclear: number[]; attemptId?: number; takenAt?: string; rescan: () => void };
+const two = (n: number) => String(n).padStart(2, '0');
 
-export default function Result({ exam, initial, initialUnclear, attemptId, takenAt, rescan }: Props) {
-  const key = useMemo(() => getKey(exam.id), [exam.id]);
-  const [picks, setPicks] = useState<Picks>(initial);
-  const [unclear, setUnclear] = useState(initialUnclear);
+export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; attemptId: number; scanAgain: () => void }) {
   const [filter, setFilter] = useState<Status[]>([]);
-  const [id, setId] = useState(attemptId);
-  const [saved, setSaved] = useState(!!attemptId);
-  const [asking, setAsking] = useState<number>();
-  const card = useRef<ComponentRef<typeof View>>(null);
-  const r = score(key, picks, exam.total_q, exam.marks_per_q);
-  const outOf = exam.total_q * exam.marks_per_q;
-  const questions = Array.from({ length: exam.total_q }, (_, i) => i + 1)
-    .filter(q => !filter.length || filter.includes(status(picks[q], key[q])));
-
-  const pick = (q: number, l: 'A' | 'B' | 'C' | 'D') => {
-    setPicks(p => ({ ...p, [q]: p[q] === l ? null : l }));
-    setUnclear(u => u.filter(x => x !== q));
-    setSaved(false);
-  };
-  const save = () => {
-    const all: Picks = {};
-    for (let q = 1; q <= exam.total_q; q++) all[q] = picks[q] ?? null;
-    setId(saveAttempt(exam.id, r, all, unclear, id));
-    setSaved(true);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  };
-  const share = async () => {
-    try { await Sharing.shareAsync(await captureRef(card, { format: 'png' }), { mimeType: 'image/png' }); }
-    catch (e) { Alert.alert('Could not share', (e as Error).message); }
-  };
-  const tiles = [
-    ['✓', 'Correct', r.correct, tone.green], ['✗', 'Incorrect', r.incorrect, tone.red],
-    ['»', 'Skipped', r.skipped, tone.cyan], ['◎', 'Accuracy', `${r.accuracy}%`, tone.green],
-  ] as const;
+  const key = getKey(exam.id);
+  const { picks, unclear, takenAt } = getAttempt(attemptId);
+  const r = score(key, picks, exam.total);
+  const questions = Array.from({ length: exam.total }, (_, i) => i + 1).filter(q => !filter.length || filter.includes(status(picks[q], key[q])));
+  const tiles: [IconName, string, string, string][] = [
+    ['check-circle', 'Correct', two(r.correct), c.green], ['close-circle', 'Incorrect', two(r.incorrect), c.red],
+    ['skip-next-circle', 'Skipped', two(r.skipped), c.cyan], ['target', 'Accuracy', `${r.accuracy}%`, c.mint],
+  ];
 
   return (
     <>
       <T bold center size={20}>{exam.title}</T>
-      <T dim center>{exam.subtitle}</T>
-      <View ref={card} collapsable={false}>
-      <Card style={{ alignItems: 'center' }}>
-        <T bold>{exam.title}</T>
-        <T bold size={44} color={tone.green}>{`${r.score}/${outOf}`}</T>
-        <T dim>MARKS OBTAINED</T>
-        <T dim size={12}>{new Date(takenAt ?? Date.now()).toLocaleDateString('en-GB')}</T>
+      <T bold center size={13}>{[exam.board, exam.school, exam.year].filter(Boolean).join(' - ')}</T>
+      <Card style={{ alignItems: 'center', paddingVertical: 20 }}>
+        <T bold size={30} color={c.green}>{`${r.correct}/${exam.total}`}</T>
+        <T size={11} color={c.dim}>MARKS OBTAINED</T>
+        <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: c.line, marginVertical: 10 }} />
+        <T size={13}>{`Checked on ${new Date(takenAt).toLocaleDateString('en-GB')}`}</T>
       </Card>
-      </View>
-      <T bold size={17} color={tone.green}>Analysis Report</T>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {tiles.map(([icon, label, value, color]) => (
-          <Card key={label} style={{ width: '48%' }}>
-            <T color={color} size={20}>{icon}</T>
-            <T bold size={22}>{value}</T>
-            <T dim>{label}</T>
-          </Card>
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {(['correct', 'incorrect', 'skipped'] as const).map(s => (
-          <Pressable key={s} accessibilityRole="checkbox" accessibilityState={{ checked: filter.includes(s) }}
-            onPress={() => setFilter(f => (f.includes(s) ? f.filter(x => x !== s) : [...f, s]))} style={{ padding: 8 }}>
-            <T>{`${filter.includes(s) ? '☑' : '☐'} ${tr(s[0].toUpperCase() + s.slice(1))}`}</T>
-          </Pressable>
-        ))}
-      </View>
+      <Card>
+        <T bold center size={17} color={c.green}>Analysis Report</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+          {tiles.map(([icon, label, value, color]) => (
+            <View key={label} style={{ width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 8, backgroundColor: c.head }}>
+              <Icon name={icon} size={30} color={color} />
+              <View><T size={12}>{label}</T><T size={21}>{value}</T></View>
+            </View>
+          ))}
+        </View>
+      </Card>
+      <Card style={{ flexDirection: 'row', justifyContent: 'space-around', padding: 6 }}>
+        {(['correct', 'incorrect', 'skipped'] as const).map(s => {
+          const on = filter.includes(s);
+          return (
+            <Pressable key={s} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 }}
+              onPress={() => setFilter(f => (on ? f.filter(x => x !== s) : [...f, s]))}>
+              <Icon name={on ? 'checkbox-marked' : 'checkbox-blank-outline'} size={19} color={on ? c.blue : c.dim} />
+              <T size={13}>{s[0].toUpperCase() + s.slice(1)}</T>
+            </Pressable>
+          );
+        })}
+      </Card>
       {questions.map(q => {
         const s = status(picks[q], key[q]);
-        const [label, color] = unclear.includes(q) ? ['Check photo', tone.yellow]
-          : s === 'correct' ? ['Correct', tone.green] : s === 'incorrect' ? ['Incorrect', tone.red] : ['Skipped', tone.orange];
+        const [label, color] = unclear.includes(q) ? ['Unclear in photo', c.yellow]
+          : s === 'correct' ? ['Correct', c.green] : s === 'incorrect' ? ['Incorrect', c.red] : ['Skipped', c.orange];
         return (
-          <Card key={q}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <T bold>{`${tr('Question')} ${q}`}</T>
-              <T color={color}>{label}</T>
+          <Card key={q} style={{ gap: 0 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <View style={{ backgroundColor: c.head, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5 }}><T size={12}>{`Question ${q}`}</T></View>
+              <T size={12} color={color}>{label}</T>
             </View>
-            <Options picked={picks[q]} answer={key[q]} onPick={l => pick(q, l)} />
-            {s === 'incorrect' && <Button ghost title="Ask about this question" onPress={() => setAsking(asking === q ? undefined : q)} />}
-            {s === 'incorrect' && asking === q && <Ask q={q} picked={picks[q]!} answer={key[q]} />}
+            {(['A', 'B', 'C', 'D'] as const).map((l, i) => (
+              <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.line }}>
+                <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center',
+                  borderColor: picks[q] === l ? 'transparent' : c.text, backgroundColor: picks[q] !== l ? 'transparent' : l === key[q] ? '#777' : c.red }}>
+                  <T size={13}>{l}</T>
+                </View>
+                {key[q] === l && <Icon name="check-bold" size={18} color={c.green} />}
+              </View>
+            ))}
           </Card>
         );
       })}
-      <Button title={saved ? 'Saved' : 'Save attempt'} disabled={saved} onPress={save} />
-      <Button ghost title="Re-scan" onPress={rescan} />
-      <Button ghost title="Share result" onPress={share} />
+      <Button icon="camera-outline" title="Scan another paper" onPress={scanAgain} />
     </>
   );
 }

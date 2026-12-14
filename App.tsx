@@ -2,134 +2,127 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, Input, T } from './src/ui';
-import { useTheme, tone } from './src/theme';
-import { getAnswers, getSetting, listAttempts, listExams, setSetting, weakQuestions, type Exam, type Picks } from './src/db';
-import NewExam from './src/screens/NewExam';
+import { Button, Card, Chips, Icon, Input, T, Title, c, type IconName } from './src/ui';
+import { listAttempts, listExams, type Exam } from './src/db';
+import { getApiKey, setApiKey } from './src/ai';
+import Keys from './src/screens/Keys';
 import Scan from './src/screens/Scan';
 import Result from './src/screens/Result';
 
-type Route =
-  | { name: 'home' | 'new' | 'performance' | 'settings' }
-  | { name: 'exams'; scan?: boolean }
-  | { name: 'scan'; exam: Exam }
-  | { name: 'result'; exam: Exam; picks: Picks; unclear: number[]; attemptId?: number; takenAt?: string };
+type Route = { name: 'home' | 'scan' | 'results' | 'keys' | 'settings' } | { name: 'result'; exam: Exam; attemptId: number };
 
-function Settings({ changed }: { changed: () => void }) {
-  const [url, setUrl] = useState(getSetting('url'));
-  const [token, setToken] = useState(getSetting('token'));
+const tabs: [Extract<Route, { name: string }>['name'], string, IconName][] = [
+  ['home', 'Dashboard', 'view-dashboard-outline'], ['results', 'Results', 'clipboard-check-outline'],
+  ['keys', 'Answer Keys', 'key-outline'], ['settings', 'Settings', 'cog-outline'],
+];
+
+function Settings() {
+  const [key, setKey] = useState(getApiKey);
   return (
     <>
-    <Button ghost title={getSetting('lang') === 'bn' ? 'Use English labels' : 'বাংলা লেবেল'} onPress={() => { setSetting('lang', getSetting('lang') === 'bn' ? 'en' : 'bn'); changed(); }} />
-    <Card>
-      <T bold>Scanning server</T>
-      <Input placeholder="https://….supabase.co/functions/v1/read-sheet" autoCapitalize="none" value={url}
-        onChangeText={v => { setUrl(v); setSetting('url', v.trim()); }} />
-      <Input placeholder="App token" autoCapitalize="none" secureTextEntry value={token}
-        onChangeText={v => { setToken(v); setSetting('token', v.trim()); }} />
-      <T dim>Saved as you type. Photos are sent only to this address.</T>
-    </Card>
+      <Title>Settings</Title>
+      <Card>
+        <T bold>AI connection</T>
+        <Input placeholder="Anthropic API key (sk-ant-…)" autoCapitalize="none" autoCorrect={false} secureTextEntry value={key}
+          onChangeText={v => { setKey(v); setApiKey(v); }} />
+        <T color={c.dim}>Saved on this phone only. Get a key at console.anthropic.com. Each scan uses a little of your API credit.</T>
+      </Card>
+    </>
+  );
+}
+
+function Results({ open }: { open: (exam: Exam, attemptId: number) => void }) {
+  const [subject, setSubject] = useState('');
+  const all = listAttempts();
+  return (
+    <>
+      <Title>Results</Title>
+      <Chips all="All Subjects" values={all.map(a => a.subject)} value={subject} set={setSubject} />
+      {!all.length && <T center color={c.dim}>No papers checked yet.</T>}
+      {all.filter(a => !subject || a.subject === subject).map(a => (
+        <Card key={a.attemptId} style={{ padding: 0, overflow: 'hidden' }}>
+          <View style={{ backgroundColor: c.head, padding: 14, gap: 6 }}>
+            {!!a.board && <View style={{ alignSelf: 'flex-end', borderWidth: 1, borderColor: c.mint, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 2 }}><T size={11} color={c.mint}>{a.board}</T></View>}
+            <T bold size={15}>{a.title}</T>
+          </View>
+          <View style={{ padding: 14, gap: 4 }}>
+            <T color={c.dim}>Date & Time</T>
+            <T bold>{new Date(a.takenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</T>
+            {!!a.school && <><T color={c.dim}>School</T><T bold>{a.school}</T></>}
+            <T bold center color={c.blue} style={{ marginVertical: 8 }}>{`Total Marks: ${a.correct}/${a.total}`}</T>
+            <Button title="View Result" onPress={() => open(a, a.attemptId)} />
+          </View>
+        </Card>
+      ))}
     </>
   );
 }
 
 export default function App() {
-  const t = useTheme();
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
-  const [, setLang] = useState(0);
   const route = stack[stack.length - 1];
   const go = (r: Route) => setStack(s => [...s, r]);
-  const back = () => setStack(s => s.slice(0, -1));
   const tab = (r: Route) => setStack(r.name === 'home' ? [r] : [{ name: 'home' }, r]);
+  const openResult = (exam: Exam, attemptId: number) => go({ name: 'result', exam, attemptId });
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (stack.length < 2) return false;
-      back();
+      setStack(s => s.slice(0, -1));
       return true;
     });
     return () => sub.remove();
   }, [stack.length]);
 
-  const exams = route.name === 'exams' || route.name === 'performance' ? listExams() : [];
+  const tiles: [string, IconName, string, Route][] = [
+    ['Scan Answer Paper', 'line-scan', c.purple, { name: 'scan' }], ['Results', 'clipboard-check-outline', c.yellow, { name: 'results' }],
+    ['Upload Answers', 'file-upload-outline', c.mint, { name: 'keys' }], ['Settings', 'cog-outline', c.blue, { name: 'settings' }],
+  ];
+  const exams = route.name === 'home' ? listExams().length : 0;
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
-        <StatusBar style="auto" />
-        <ScrollView key={stack.length + route.name} contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <StatusBar style="light" />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderBottomWidth: 1, borderColor: c.line }}>
+          <Icon name="check-decagram" size={26} color={c.purple} />
+          <T bold size={18} style={{ flex: 1 }}>MCQ Grader</T>
+          <Pressable accessibilityLabel="Home" onPress={() => tab({ name: 'home' })} style={{ backgroundColor: '#f1ebf8', borderRadius: 18, padding: 6 }}>
+            <Icon name="home-outline" size={20} color={c.purpleDeep} />
+          </Pressable>
+        </View>
+        <ScrollView key={stack.length + route.name} contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
           {route.name === 'home' && (
             <>
-              <T bold size={24}>MCQ Grader</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                {([['＋', 'New Exam', { name: 'new' }], ['≡', 'My Exams', { name: 'exams' }], ['◉', 'Scan Sheet', { name: 'exams', scan: true }],
-                  ['↗', 'Performance', { name: 'performance' }], ['⚙', 'Settings', { name: 'settings' }]] as [string, string, Route][]).map(([icon, label, r]) => (
-                  <Pressable key={label} onPress={() => go(r)} style={{ width: '48%' }}>
-                    <Card style={{ alignItems: 'center', paddingVertical: 28 }}><T size={28} color={tone.green}>{icon}</T><T bold>{label}</T></Card>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+                {tiles.map(([label, icon, color, r]) => (
+                  <Pressable key={label} onPress={() => go(r)} style={{ width: '48.5%' }}>
+                    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 72, padding: 10 }}>
+                      <View style={{ backgroundColor: color + '22', borderRadius: 8, padding: 8 }}><Icon name={icon} size={24} color={color} /></View>
+                      <T bold size={13} style={{ flex: 1 }}>{label}</T>
+                    </Card>
                   </Pressable>
                 ))}
               </View>
+              {!exams && <T center color={c.dim}>Start by adding your API key in Settings, then upload your answers.</T>}
             </>
           )}
-          {route.name === 'new' && <NewExam done={back} />}
-          {route.name === 'settings' && <Settings changed={() => setLang(n => n + 1)} />}
-          {route.name === 'scan' && <Scan exam={route.exam} done={(picks, unclear) => go({ name: 'result', exam: route.exam, picks, unclear })} />}
-          {route.name === 'result' && (
-            <Result exam={route.exam} initial={route.picks} initialUnclear={route.unclear} attemptId={route.attemptId} takenAt={route.takenAt}
-              rescan={() => setStack(s => [...s.filter(x => x.name !== 'result' && x.name !== 'scan'), { name: 'scan', exam: route.exam }])} />
-          )}
-          {route.name === 'exams' && (
-            <>
-              <T bold size={20}>{route.scan ? 'Pick an exam to scan' : 'My Exams'}</T>
-              {!exams.length && <Button title="Create your first exam" onPress={() => go({ name: 'new' })} />}
-              {exams.map(e => (
-                <Card key={e.id}>
-                  <T bold>{e.title}</T>
-                  <T dim>{`${e.subject} · ${e.total_q} questions`}</T>
-                  <Button title="Scan sheet" onPress={() => go({ name: 'scan', exam: e })} />
-                  {!route.scan && listAttempts(e.id).map(a => (
-                    <Pressable key={a.id} style={{ paddingVertical: 8 }}
-                      onPress={() => go({ name: 'result', exam: e, ...getAnswers(a.id), attemptId: a.id, takenAt: a.taken_at })}>
-                      <T>{`${new Date(a.taken_at).toLocaleDateString('en-GB')}  ·  ${a.score}/${e.total_q * e.marks_per_q}  ·  ${Math.round((a.correct / e.total_q) * 100)}%`}</T>
-                    </Pressable>
-                  ))}
-                </Card>
-              ))}
-            </>
-          )}
-          {route.name === 'performance' && (
-            <>
-              <T bold size={20}>Performance</T>
-              {!exams.length && <T dim>Save an attempt to see your progress.</T>}
-              {exams.map(e => {
-                const attempts = listAttempts(e.id).reverse();
-                if (!attempts.length) return null;
-                const weak = weakQuestions(e.id);
-                return (
-                  <Card key={e.id}>
-                    <T bold>{`${e.subject || 'No subject'} · ${e.title}`}</T>
-                    {attempts.map(a => {
-                      const pct = Math.round((a.correct / e.total_q) * 100);
-                      return (
-                        <View key={a.id}>
-                          <T size={12} dim>{`${pct}%`}</T>
-                          <View style={{ height: 8, width: `${pct}%`, backgroundColor: tone.green, borderRadius: 4 }} />
-                        </View>
-                      );
-                    })}
-                    {weak.length > 0 && <T dim>{`Missed twice or more: ${weak.map(w => 'Q' + w.q).join(', ')}`}</T>}
-                  </Card>
-                );
-              })}
-            </>
-          )}
+          {route.name === 'scan' && <Scan addKeys={() => tab({ name: 'keys' })} done={(exam, attemptId) => setStack([{ name: 'home' }, { name: 'result', exam, attemptId }])} />}
+          {route.name === 'result' && <Result exam={route.exam} attemptId={route.attemptId} scanAgain={() => tab({ name: 'scan' })} />}
+          {route.name === 'results' && <Results open={openResult} />}
+          {route.name === 'keys' && <Keys />}
+          {route.name === 'settings' && <Settings />}
         </ScrollView>
-        <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: t.line }}>
-          {([['home', 'Dashboard'], ['exams', 'Exams'], ['performance', 'Performance'], ['settings', 'Settings']] as const).map(([name, label]) => (
-            <Pressable key={name} onPress={() => tab({ name })} style={{ flex: 1, padding: 14, alignItems: 'center' }}>
-              <T size={12} color={route.name === name ? tone.green : t.dim}>{label}</T>
-            </Pressable>
-          ))}
+        <View style={{ flexDirection: 'row', backgroundColor: c.bar, paddingVertical: 8 }}>
+          {tabs.map(([name, label, icon]) => {
+            const on = route.name === name;
+            return (
+              <Pressable key={name} onPress={() => tab({ name } as Route)} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
+                <View style={{ backgroundColor: on ? c.purple : 'transparent', borderRadius: 8, padding: 4 }}><Icon name={icon} color={on ? '#fff' : c.purple} /></View>
+                <T size={11}>{label}</T>
+              </Pressable>
+            );
+          })}
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
