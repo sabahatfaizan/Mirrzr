@@ -3,7 +3,7 @@ import { Alert, View } from 'react-native';
 import { Button, Card, Input, Options, T } from '../ui';
 import { parseKey, type Key } from '../parseKey.ts';
 import { saveExam } from '../db';
-import { getPhoto, readKey } from '../api';
+import { getPhoto, pickPdf, readKey } from '../api';
 
 export default function NewExam({ done }: { done: () => void }) {
   const [f, setF] = useState({ title: '', subtitle: '', subject: '', total: '30', marks: '1' });
@@ -24,7 +24,17 @@ export default function NewExam({ done }: { done: () => void }) {
       const img = await getPhoto(camera);
       if (!img) return;
       setBusy(true);
-      const found = await readKey([img]);
+      const found = await readKey({ images: [img] });
+      setKey(k => ({ ...k, ...found }));
+    } catch (e) { Alert.alert('Could not read the key', (e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const importPdf = async () => {
+    try {
+      const pdf = await pickPdf();
+      if (!pdf) return;
+      setBusy(true);
+      const found = await readKey({ pdf });
       setKey(k => ({ ...k, ...found }));
     } catch (e) { Alert.alert('Could not read the key', (e as Error).message); }
     finally { setBusy(false); }
@@ -54,6 +64,7 @@ export default function NewExam({ done }: { done: () => void }) {
         <Button title="Read pasted text" onPress={paste} />
         <Button ghost title={busy ? 'Reading…' : 'Photograph the key'} disabled={busy} onPress={() => scan(true)} />
         <Button ghost title="Choose a photo" disabled={busy} onPress={() => scan(false)} />
+        <Button ghost title="Import a PDF" disabled={busy} onPress={importPdf} />
       </Card>
       <T bold>{`Check the key: ${filled}/${total} filled`}</T>
       {Array.from({ length: total }, (_, i) => i + 1).map(q => (

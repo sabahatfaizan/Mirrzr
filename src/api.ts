@@ -1,3 +1,5 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { getSetting, setSetting, type Picks } from './db';
@@ -49,8 +51,20 @@ export async function readSheet(images: string[], totalQ: number) {
   return { picks, unclear };
 }
 
-export async function readKey(images: string[]): Promise<Key> {
-  const json = await call({ mode: 'key', images });
+export async function pickPdf(): Promise<string | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf' });
+  if (res.canceled) return null;
+  if ((res.assets[0].size ?? 0) > 4_000_000) throw new Error('That PDF is over 4 MB. Export only the answer key page.');
+  return new File(res.assets[0].uri).base64();
+}
+
+export type Message = { role: 'user' | 'assistant'; text: string };
+export async function ask(context: { q: number; picked: string; answer: string }, messages: Message[], images: string[]): Promise<string> {
+  return (await call({ mode: 'ask', context, messages, images })).reply;
+}
+
+export async function readKey(source: { images: string[] } | { pdf: string }): Promise<Key> {
+  const json = await call({ mode: 'key', ...source });
   const key: Key = {};
   for (const [q, a] of Object.entries(json.key ?? {})) if (Number(q) > 0 && LETTERS.includes(a as string)) key[Number(q)] = a as Letter;
   return key;

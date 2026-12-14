@@ -13,5 +13,4 @@ It is signed with Expo's debug key, which is fine for testing.
 
 Key entry, manual answers, scoring and history work without this.
 
-## Not done yet
-PDF key import, sharing the score as an image, ask-about-a-question, Bengali labels toggle, haptics.
+After server code changes, run step 2 again.

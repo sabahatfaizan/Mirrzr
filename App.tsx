@@ -15,10 +15,12 @@ type Route =
   | { name: 'scan'; exam: Exam }
   | { name: 'result'; exam: Exam; picks: Picks; unclear: number[]; attemptId?: number; takenAt?: string };
 
-function Settings() {
+function Settings({ changed }: { changed: () => void }) {
   const [url, setUrl] = useState(getSetting('url'));
   const [token, setToken] = useState(getSetting('token'));
   return (
+    <>
+    <Button ghost title={getSetting('lang') === 'bn' ? 'Use English labels' : 'বাংলা লেবেল'} onPress={() => { setSetting('lang', getSetting('lang') === 'bn' ? 'en' : 'bn'); changed(); }} />
     <Card>
       <T bold>Scanning server</T>
       <Input placeholder="https://….supabase.co/functions/v1/read-sheet" autoCapitalize="none" value={url}
@@ -27,12 +29,14 @@ function Settings() {
         onChangeText={v => { setToken(v); setSetting('token', v.trim()); }} />
       <T dim>Saved as you type. Photos are sent only to this address.</T>
     </Card>
+    </>
   );
 }
 
 export default function App() {
   const t = useTheme();
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
+  const [, setLang] = useState(0);
   const route = stack[stack.length - 1];
   const go = (r: Route) => setStack(s => [...s, r]);
   const back = () => setStack(s => s.slice(0, -1));
@@ -68,7 +72,7 @@ export default function App() {
             </>
           )}
           {route.name === 'new' && <NewExam done={back} />}
-          {route.name === 'settings' && <Settings />}
+          {route.name === 'settings' && <Settings changed={() => setLang(n => n + 1)} />}
           {route.name === 'scan' && <Scan exam={route.exam} done={(picks, unclear) => go({ name: 'result', exam: route.exam, picks, unclear })} />}
           {route.name === 'result' && (
             <Result exam={route.exam} initial={route.picks} initialUnclear={route.unclear} attemptId={route.attemptId} takenAt={route.takenAt}
