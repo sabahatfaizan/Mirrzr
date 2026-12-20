@@ -1,7 +1,17 @@
 // Turns the AI's replies into data we can trust. No app imports, so it is unit tested.
 import type { Key, Letter, Picks } from './score.ts';
 
-const isLetter = (v: unknown): v is Letter => v === 'A' || v === 'B' || v === 'C' || v === 'D';
+const normaliseLetter = (v: unknown): Letter | undefined => {
+  if (typeof v !== 'string' && typeof v !== 'number') return undefined;
+  const s = String(v).trim().toUpperCase();
+  const map: Record<string, Letter> = {
+    A: 'A', B: 'B', C: 'C', D: 'D',
+    'ক': 'A', 'খ': 'B', 'গ': 'C', 'ঘ': 'D',
+    '1': 'A', '2': 'B', '3': 'C', '4': 'D',
+    '১': 'A', '২': 'B', '৩': 'C', '৪': 'D',
+  };
+  return map[s];
+};
 
 export function parseJson(text: string): any {
   return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
@@ -15,7 +25,7 @@ export function toSets(json: any, board = '', school = '', subject = ''): FoundS
     const key: Key = {};
     for (const [q, a] of Object.entries(e?.key ?? {})) {
       const n = Number(q);
-      if (Number.isInteger(n) && n >= 1 && n <= 200 && isLetter(a)) key[n] = a;
+      const letter = normaliseLetter(a);\n      if (Number.isInteger(n) && n >= 1 && n <= 200 && letter) key[n] = letter;
     }
     const total = Math.max(0, ...Object.keys(key).map(Number));
     const missing = Array.from({ length: total }, (_, i) => i + 1).filter(q => !key[q]);
@@ -32,8 +42,8 @@ export function toPicks(json: any, total: number) {
   const unclear: number[] = [];
   for (let q = 1; q <= total; q++) {
     const a = json?.answers?.[q];
-    const flagged = json?.unclear?.map(Number).includes(q) || (a !== null && !isLetter(a));
-    picks[q] = flagged ? null : a;
+    const flagged = json?.unclear?.map(Number).includes(q) || (a !== null && !normaliseLetter(a));
+    picks[q] = flagged ? null : normaliseLetter(a);
     if (flagged) unclear.push(q);
   }
   return { picks, unclear };
