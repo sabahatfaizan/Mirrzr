@@ -24,6 +24,13 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npx expo prebuild -p android --no-install
+      - name: Lighter build (two phone types, more memory for Gradle)
+        # All four CPU types made a 77 MB file and a heavy build that can run out of memory. Nearly every phone is arm64;
+        # armeabi-v7a covers older ones.
+        run: |
+          sed -i -E 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a,armeabi-v7a/' android/gradle.properties
+          echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g' >> android/gradle.properties
+          grep -n "reactNativeArchitectures\|jvmargs" android/gradle.properties
       - name: Sign with the fixed key and raise the version
         # A new throwaway key each build would make Android refuse to install over the old copy.
         run: |
@@ -39,9 +46,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk mcq-grader.apk
+          cp android/app/build/outputs/apk/release/app-release.apk mcq-grader-new.apk
           CURRENT=$(gh release view latest-apk --json body -q .body 2>/dev/null | sed -n 's/^Build \([0-9][0-9]*\).*/\1/p' | head -1)
           if [ -n "$CURRENT" ] && [ "$CURRENT" -gt "$GITHUB_RUN_NUMBER" ]; then echo "A newer build is already published."; exit 0; fi
           gh release view latest-apk >/dev/null 2>&1 || gh release create latest-apk --title "Latest MCQ Grader APK" --notes "Starting" --target "$GITHUB_SHA"
-          gh release upload latest-apk mcq-grader.apk --clobber
+          # Upload under a temporary name, then swap, so mcq-grader.apk is never missing or half-uploaded while someone downloads it.
+          gh release upload latest-apk mcq-grader-new.apk --clobber
+          OLD=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/latest-apk" -q '.assets[] | select(.name=="mcq-grader.apk") | .id')
+          if [ -n "$OLD" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$OLD"; fi
+          NEW=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/latest-apk" -q '.assets[] | select(.name=="mcq-grader-new.apk") | .id')
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$NEW" -f name=mcq-grader.apk
           gh release edit latest-apk --notes "Build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7}). Updated automatically on every push to main."
