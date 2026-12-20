@@ -5,6 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, FadeIn, Icon, Logo, Press, Pulse, T, c, stagger, type IconName } from './src/ui';
 import { listAttempts, listExams, type Exam } from './src/db';
 import { getApiKey } from './src/ai';
+import UpdateCard from './src/UpdateCard';
 import Keys from './src/screens/Keys';
 import AddKeys from './src/screens/AddKeys';
 import Scan from './src/screens/Scan';
@@ -60,6 +61,7 @@ function Home({ go }: { go: (r: Route) => void }) {
   const hasKey = !!getApiKey();
   return (
     <>
+      <UpdateCard />
       {!hasKey && (
         <Card style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>Set up the free AI</T></View>
