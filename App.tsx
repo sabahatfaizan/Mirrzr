@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, BackHandler, Linking, ScrollView, View } from 'react-native';
+import { Animated, BackHandler, Easing, Linking, ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, FadeIn, Icon, Logo, Press, Pulse, T, c, stagger, type IconName } from './src/ui';
@@ -91,7 +91,50 @@ function Home({ go }: { go: (r: Route) => void }) {
   );
 }
 
+
+function IntroSplash({ onDone }: { onDone: () => void }) {
+  const sweep = useRef(new Animated.Value(0)).current;
+  const orbit = useRef(new Animated.Value(0)).current;
+  const progress = useRef(new Animated.Value(0)).current;
+  const [pct, setPct] = useState(0);
+  useEffect(() => {
+    const sweepLoop = Animated.loop(Animated.timing(sweep, { toValue: 1, duration: 1900, easing: Easing.linear, useNativeDriver: true }));
+    const orbitLoop = Animated.loop(Animated.timing(orbit, { toValue: 1, duration: 16000, easing: Easing.linear, useNativeDriver: true }));
+    sweepLoop.start(); orbitLoop.start();
+    const listener = progress.addListener(({ value }) => setPct(Math.round(value)));
+    Animated.timing(progress, { toValue: 100, duration: 2300, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    const timer = setTimeout(onDone, 2450);
+    return () => { clearTimeout(timer); sweepLoop.stop(); orbitLoop.stop(); progress.removeListener(listener); };
+  }, [onDone]);
+  const spin = sweep.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const orbitSpin = orbit.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-360deg'] });
+  return (
+    <View style={{ flex: 1, backgroundColor: '#101114', alignItems: 'center', justifyContent: 'center' }}>
+      <StatusBar style="light" />
+      <View style={{ width: 240, height: 240, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', width: 216, height: 216, borderRadius: 108, borderWidth: 1, borderColor: '#31518a55' }} />
+        <Animated.View style={{ position: 'absolute', width: 176, height: 176, borderRadius: 88, borderWidth: 2, borderColor: '#243b66', borderTopColor: 'transparent', borderRightColor: '#4b80ec', transform: [{ rotate: spin }] }} />
+        <Animated.View style={{ position: 'absolute', width: 216, height: 216, transform: [{ rotate: orbitSpin }] }}>
+          <View style={{ position: 'absolute', top: 10, left: 105, width: 6, height: 6, borderRadius: 3, backgroundColor: '#b6a1ff' }} />
+          <View style={{ position: 'absolute', right: 8, top: 105, width: 5, height: 5, borderRadius: 3, backgroundColor: '#b6a1ff' }} />
+          <View style={{ position: 'absolute', bottom: 8, left: 105, width: 6, height: 6, borderRadius: 3, backgroundColor: '#b6a1ff' }} />
+        </Animated.View>
+        <View style={{ position: 'absolute', width: 138, height: 138, borderRadius: 69, backgroundColor: '#4c76d522' }} />
+        <Logo size={98} />
+      </View>
+      <View style={{ width: 260, marginTop: 28, alignItems: 'center', gap: 9 }}>
+        <View style={{ width: '100%', height: 5, borderRadius: 5, backgroundColor: '#202b43', overflow: 'hidden' }}>
+          <Animated.View style={{ height: 5, borderRadius: 5, backgroundColor: '#8b8df4', width: progress.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }} />
+        </View>
+        <T size={12} color="#aeb3c2">{pct}%</T>
+      </View>
+      <T size={11} color="#646b7a" style={{ position: 'absolute', bottom: 26 }}>© Sabahat Faizan 2027</T>
+    </View>
+  );
+}
+
 export default function App() {
+  const [showIntro, setShowIntro] = useState(true);
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const route = stack[stack.length - 1];
   const go = (r: Route) => setStack(s => [...s, r]);
@@ -107,6 +150,8 @@ export default function App() {
     });
     return () => sub.remove();
   }, [stack.length]);
+
+  if (showIntro) return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#101114' }}><IntroSplash onDone={() => setShowIntro(false)} /></SafeAreaView></SafeAreaProvider>;
 
   return (
     <SafeAreaProvider>
