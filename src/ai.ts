@@ -170,8 +170,23 @@ export async function readKeysText(text: string, board: string, school: string, 
 }
 
 export async function readSheet(images: string[], total: number) {
-  const json = await claude(images.map(image),
-    `These photos show a student's MCQ answer sheet. Answers are marked with a tick or check mark (or a filled circle) on the chosen option. Options A/B/C/D may be written ক/খ/গ/ঘ or 1/2/3/4; report them as A, B, C, D. The sheet has questions 1 to ${total}. Include every number. Use null if nothing is marked. If two options are marked or you cannot tell, use null and list the number in "unclear". Do not guess and do not solve the questions. Return ONLY JSON: {"answers":{"1":"B","2":null},"unclear":[3]}`);
+  const prompt = `You are reading a student's completed Bangladesh SSC MCQ question paper / answer sheet from photo(s). The uploaded page may look like a photographed printed exam paper rather than a separate OMR form. It may have a board/year heading, several narrow columns of numbered questions, four printed options per question labelled ক/খ/গ/ঘ (or A/B/C/D), handwritten ticks, slashes, circles, underlines or check marks beside the student's selected options, and a printed bubble/answer grid at the bottom.
+
+TASK: extract the student's own marked choices by question number. Do NOT read an answer key and do NOT solve the MCQs.
+
+How to read:
+- Read all question columns from top to bottom, preserving each printed question number. Do not assume visual reading order across the whole page if it is columnar; finish one column before the next.
+- For each question, inspect the four printed options and identify the option with a clear handwritten selection mark (typically a pencil/pen tick, check, slash, or circle next to/around the option). Printed option circles, Bengali option labels, decorative marks, and ordinary print are not student selections.
+- The page may also contain a printed answer-bubble table at the bottom. Treat it as student answers ONLY if there are clear handwritten filled/marked bubbles in its cells. Do not interpret the preprinted circles or table grid itself as selections. If the bubble table and option-side marks conflict, report the question as unclear rather than choosing one.
+- The handwritten marks may be faint, slanted, or partly overlap the printed text. Use the position of the mark relative to the option, not the apparent correctness of the option.
+- Ignore board headings, subject details, instructions, page numbers, and any printed answer/explanation text.
+- The exam has questions 1 to ${total} (the caller supplies this number). Include every question number from 1 through that total.
+- If exactly one option is clearly selected, return it as A/B/C/D. Map ক=A, খ=B, গ=C, ঘ=D. If no option is selected, return null but do NOT add it to unclear. If multiple options appear selected, or the mark cannot confidently be assigned, return null and include that question number in unclear.
+- Never guess, never use subject knowledge to infer the answer, and never silently shift a mark to an adjacent question.
+
+Return ONLY valid JSON in this exact shape:
+{"answers":{"1":"B","2":null,"3":"D"},"unclear":[2]}`.replace('${total}', String(total));
+  const json = await claude(images.map(image), prompt);
   return toPicks(json, total);
 }
 
