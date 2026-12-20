@@ -43,6 +43,16 @@ export async function getPhoto(camera: boolean) {
   return shrink(res.assets[0].uri, res.assets[0].width, res.assets[0].height);
 }
 
+/** Pick multiple ordinary gallery photos for one answer sheet. */
+export async function getPhotos(limit = 4): Promise<string[]> {
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: limit, quality: 1 });
+  if (res.canceled) return [];
+  const assets = res.assets.slice(0, limit);
+  const pages: string[] = [];
+  for (const asset of assets) pages.push(await shrink(asset.uri, asset.width, asset.height));
+  return pages;
+}
+
 export async function pickKeyFile(): Promise<{ name: string; block: Part } | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*', 'text/*'] });
   if (res.canceled) return null;
