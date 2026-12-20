@@ -30,3 +30,13 @@ test('a key that runs over two pages becomes one key, other exams stay apart', (
   const dhaka = merged.find(m => m.board === 'Dhaka Board')!;
   assert.deepEqual([dhaka.total, dhaka.missing], [4, []]);
 });
+
+test('normalises Bengali and numeric options in scanned answer grids', () => {
+  const [s] = toSets({ exams: [{ board: 'Cumilla Board', year: '2024', key: { 1: 'ক', 2: 'খ', 3: 'গ', 4: 'ঘ', 5: '১', 6: '২', 7: '৩', 8: '৪' } }] });
+  assert.deepEqual(s.key, { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'A', 6: 'B', 7: 'C', 8: 'D' });
+  assert.deepEqual(s.missing, []);
+});
+test('normalises Bengali options in scanned student picks', () => {
+  assert.deepEqual(toPicks({ answers: { 1: 'ক', 2: 'খ', 3: 'গ', 4: 'ঘ', 5: '৩' }, unclear: [] }, 5),
+    { picks: { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'C' }, unclear: [] });
+});
