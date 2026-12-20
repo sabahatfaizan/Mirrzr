@@ -39,7 +39,9 @@ jobs:
           grep -n "versionCode\|versionName" android/app/build.gradle
       - name: Build the APK
         shell: bash
-        run: cd android && ./gradlew assembleRelease --console=plain 2>&1 | tee ../gradle.log
+        # Expo serializes this Gradle property as JSON. Force the empty JSON array because
+        # this app has no custom inline Kotlin modules; a non-JSON Gradle value breaks autolinking.
+        run: cd android && ./gradlew -Pexpo.inlineModules.watchedDirectories='[]' assembleRelease --console=plain 2>&1 | tee ../gradle.log
       - name: Say why the build failed (as a comment on the commit)
         if: failure()
         env:
