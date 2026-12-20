@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Button, Card, Icon, T, c, type IconName } from '../ui';
+import { View } from 'react-native';
+import { Button, Card, FadeIn, GrowBar, Icon, Press, T, c, stagger, useCount, type IconName } from '../ui';
 import { getAttempt, getKey, type Exam } from '../db';
 import { score, status, type Status } from '../score.ts';
 
@@ -11,6 +11,7 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
   const key = getKey(exam.id);
   const { picks, unclear, takenAt } = getAttempt(attemptId);
   const r = score(key, picks, exam.total);
+  const shown = useCount(r.correct);
   const questions = Array.from({ length: exam.total }, (_, i) => i + 1).filter(q => !filter.length || filter.includes(status(picks[q], key[q])));
   const tiles: [IconName, string, string, string][] = [
     ['check-circle', 'Correct', two(r.correct), c.green], ['close-circle', 'Incorrect', two(r.incorrect), c.red],
@@ -22,19 +23,17 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
       <T bold center size={20}>{exam.title}</T>
       <T bold center size={13}>{[exam.board, exam.school, exam.year].filter(Boolean).join(' - ')}</T>
       <Card style={{ alignItems: 'center', paddingVertical: 20 }}>
-        <T bold size={30} color={c.green}>{`${r.correct}/${exam.total}`}</T>
-        <T size={11} color={c.dim}>SCORE</T>
-        <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: c.line, marginVertical: 10 }} />
-        <T size={13} color={c.dim}>{`Checked on ${new Date(takenAt).toLocaleDateString('en-GB')}`}</T>
+        <T bold size={38} color={c.green}>{`${shown}/${exam.total}`}</T>
+        <View style={{ alignSelf: 'stretch', marginVertical: 12 }}><GrowBar pct={r.accuracy} /></View>
+        <T size={13} color={c.dim}>{new Date(takenAt).toLocaleDateString('en-GB')}</T>
       </Card>
       <Card>
-        <T bold center size={17} color={c.green}>Analysis Report</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-          {tiles.map(([icon, label, value, color]) => (
-            <View key={label} style={{ width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 8, backgroundColor: c.head }}>
+          {tiles.map(([icon, label, value, color], i) => (
+            <FadeIn key={label} delay={120 + i * 70} style={{ width: '48.5%' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 8, backgroundColor: c.head }}>
               <Icon name={icon} size={30} color={color} />
               <View><T size={12}>{label}</T><T size={21}>{value}</T></View>
-            </View>
+            </View></FadeIn>
           ))}
         </View>
       </Card>
@@ -42,20 +41,20 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
         {(['correct', 'incorrect', 'skipped'] as const).map(s => {
           const on = filter.includes(s);
           return (
-            <Pressable key={s} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 }}
+            <Press key={s} role="checkbox" state={{ checked: on }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 }}
               onPress={() => setFilter(f => (on ? f.filter(x => x !== s) : [...f, s]))}>
               <Icon name={on ? 'checkbox-marked' : 'checkbox-blank-outline'} size={19} color={on ? c.blue : c.dim} />
               <T size={13}>{s[0].toUpperCase() + s.slice(1)}</T>
-            </Pressable>
+            </Press>
           );
         })}
       </Card>
-      {questions.map(q => {
+      {questions.map((q, n) => {
         const s = status(picks[q], key[q]);
         const [label, color] = unclear.includes(q) ? ['Check photo', c.yellow]
           : s === 'correct' ? ['Correct', c.green] : s === 'incorrect' ? ['Incorrect', c.red] : ['Skipped', c.orange];
         return (
-          <Card key={q} style={{ gap: 0 }}>
+          <FadeIn key={q} delay={stagger(n)} y={10}><Card style={{ gap: 0 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <View style={{ backgroundColor: c.head, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5 }}><T size={12}>{`Question ${q}`}</T></View>
               <T size={12} color={color}>{label}</T>
@@ -69,7 +68,7 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
                 {key[q] === l && <Icon name="check-bold" size={18} color={c.green} />}
               </View>
             ))}
-          </Card>
+          </Card></FadeIn>
         );
       })}
       <Button icon="camera-outline" title="Scan another" onPress={scanAgain} />

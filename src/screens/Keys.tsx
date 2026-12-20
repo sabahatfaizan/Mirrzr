@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
-import { Button, Card, Icon, Select, T, Title, c } from '../ui';
+import { Alert, View } from 'react-native';
+import { Button, Card, FadeIn, Icon, Press, Select, T, c, stagger } from '../ui';
 import { deleteExam, listExams } from '../db';
 
 export default function Keys({ add }: { add: () => void }) {
@@ -14,13 +14,11 @@ export default function Keys({ add }: { add: () => void }) {
 
   return (
     <>
-      <Title>Answer keys</Title>
-      <Button icon="plus" title="Add answers" onPress={add} />
+      <Button icon="plus" title="Add" onPress={add} />
       {!exams.length && (
-        <Card style={{ alignItems: 'center', gap: 10, padding: 24 }}>
-          <Icon name="key-outline" size={40} color={c.dim} />
-          <T center color={c.dim}>No answers yet. Add them once, then just scan your papers.</T>
-        </Card>
+        <FadeIn><Card style={{ alignItems: 'center', padding: 28 }}>
+          <Icon name="key-outline" size={44} color={c.dim} />
+        </Card></FadeIn>
       )}
       {exams.length > 3 && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -31,17 +29,17 @@ export default function Keys({ add }: { add: () => void }) {
       {groups.map(g => (
         <View key={g} style={{ gap: 8 }}>
           {(groups.length > 1 || g !== 'No board') && <T bold color={c.purple}>{g}</T>}
-          {shown.filter(e => (e.board || 'No board') === g).map(e => (
-            <Card key={e.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {shown.filter(e => (e.board || 'No board') === g).map((e, i) => (
+            <FadeIn key={e.id} delay={stagger(i)}><Card style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1, gap: 3 }}>
                 <T bold>{e.title}</T>
                 <T color={c.dim} size={12}>{[e.school, e.subject, e.year, `${e.total} Q`].filter(Boolean).join(' · ')}</T>
               </View>
-              <Pressable accessibilityLabel="Delete" hitSlop={12} onPress={() => Alert.alert('Delete this key?', `${e.title} and its results will be removed.`,
+              <Press label="Delete" hitSlop={12} onPress={() => Alert.alert('Delete this key?', `${e.title} and its results will be removed.`,
                 [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { deleteExam(e.id); refresh(n => n + 1); } }])}>
                 <Icon name="trash-can-outline" color={c.dim} />
-              </Pressable>
-            </Card>
+              </Press>
+            </Card></FadeIn>
           ))}
         </View>
       ))}

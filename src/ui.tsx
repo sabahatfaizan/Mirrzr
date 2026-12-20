@@ -1,6 +1,6 @@
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewProps } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { OTHER } from './data';
 
 export const c = {
@@ -15,14 +15,82 @@ export const Icon = ({ name, size = 22, color = c.text }: { name: IconName; size
 export function T({ children, size = 14, color = c.text, bold, center, style }: { children: React.ReactNode; size?: number; color?: string; bold?: boolean; center?: boolean; style?: TextStyle }) {
   return <Text style={[{ fontSize: size, color, fontWeight: bold ? '700' : '400', textAlign: center ? 'center' : 'auto' }, style]}>{children}</Text>;
 }
-export const Card = ({ style, ...p }: ViewProps) => <View {...p} style={[s.card, style]} />;
-export function Button({ title, onPress, disabled, busy, ghost, icon }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; ghost?: boolean; icon?: IconName }) {
+
+// ---- Motion: small animations on the native driver, used across the app ----
+const APressable = Animated.createAnimatedComponent(Pressable);
+
+/** A pressable that springs down a little when touched. */
+export function Press({ children, onPress, disabled, style, label, hitSlop, role = 'button', pressed = 0.96, state }: {
+  children: ReactNode; onPress?: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>; label?: string; hitSlop?: number;
+  role?: 'button' | 'radio' | 'checkbox'; pressed?: number; state?: { checked?: boolean; selected?: boolean };
+}) {
+  const v = useRef(new Animated.Value(1)).current;
+  const to = (x: number) => Animated.spring(v, { toValue: x, useNativeDriver: true, speed: 50, bounciness: 5 }).start();
   return (
-    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" android_ripple={{ color: '#ffffff22' }}
-      style={[s.button, ghost ? s.ghost : null, disabled && { opacity: 0.45 }]}>
-      {busy ? <ActivityIndicator color="#fff" size="small" /> : icon ? <Icon name={icon} size={18} /> : null}
-      <T bold>{title}</T>
-    </Pressable>
+    <APressable onPress={onPress} disabled={disabled} hitSlop={hitSlop} accessibilityRole={role} accessibilityLabel={label} accessibilityState={state}
+      onPressIn={() => to(pressed)} onPressOut={() => to(1)} style={[style, { transform: [{ scale: v }] }]}>
+      {children}
+    </APressable>
+  );
+}
+
+/** Fades and rises into place when it appears. delay staggers lists. */
+export function FadeIn({ children, delay = 0, y = 14, style }: { children: ReactNode; delay?: number; y?: number; style?: StyleProp<ViewStyle> }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: 360, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, []);
+  return <Animated.View style={[{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [y, 0] }) }] }, style]}>{children}</Animated.View>;
+}
+/** Delay for the nth item of a list: a short stagger that stops growing after the first screenful. */
+export const stagger = (i: number) => Math.min(i, 8) * 55;
+
+/** A slow, gentle breathing motion that draws the eye to the main action. */
+export function Pulse({ children }: { children: ReactNode }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, []);
+  return <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] }) }] }}>{children}</Animated.View>;
+}
+
+/** Counts up from 0 to the given number. */
+export function useCount(to: number, ms = 900) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const v = new Animated.Value(0);
+    const id = v.addListener(({ value }) => setN(Math.round(value)));
+    Animated.timing(v, { toValue: to, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    return () => v.removeListener(id);
+  }, [to]);
+  return n;
+}
+
+/** A thin bar that fills to pct percent. */
+export function GrowBar({ pct, color = c.green }: { pct: number; color?: string }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(v, { toValue: Math.max(0, Math.min(100, pct)), duration: 900, delay: 150, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [pct]);
+  return (
+    <View style={{ height: 8, borderRadius: 4, backgroundColor: c.head, overflow: 'hidden', alignSelf: 'stretch' }}>
+      <Animated.View style={{ height: 8, borderRadius: 4, backgroundColor: color, width: v.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }} />
+    </View>
+  );
+}
+
+export const Card = ({ style, ...p }: ViewProps) => <View {...p} style={[s.card, style]} />;
+export function Button({ title, onPress, disabled, busy, ghost, icon, label }: { title?: string; onPress: () => void; disabled?: boolean; busy?: boolean; ghost?: boolean; icon?: IconName; label?: string }) {
+  return (
+    <Press onPress={onPress} disabled={disabled || busy} label={label ?? title} style={[s.button, ghost ? s.ghost : null, disabled && { opacity: 0.45 }]}>
+      {busy ? <ActivityIndicator color="#fff" size="small" /> : icon ? <Icon name={icon} size={title ? 18 : 22} /> : null}
+      {title ? <T bold>{title}</T> : null}
+    </Press>
   );
 }
 export const Input = (p: TextInputProps) => <TextInput placeholderTextColor={c.dim} {...p} style={[s.input, p.style]} />;
@@ -52,11 +120,11 @@ export function Select({ label, value, options, onChange, allLabel, allowOther }
   return (
     <View style={{ gap: 4 }}>
       <T size={12} color={c.dim}>{label}</T>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${value || allLabel || 'choose'}`}
+      <Press onPress={() => setOpen(true)} label={`${label}: ${value || allLabel || 'choose'}`} pressed={0.98}
         style={[s.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
         <T color={value ? c.text : c.dim}>{value || allLabel || 'Choose'}</T>
         <Icon name="chevron-down" size={20} color={c.dim} />
-      </Pressable>
+      </Press>
       {custom && <T size={11} color={c.dim}>Typed by you</T>}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: '#000a', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
@@ -89,11 +157,11 @@ const Row = ({ text, on, onPress }: { text: string; on: boolean; onPress: () => 
 /** A large square tap target: an icon with one short word. */
 export function BigAction({ icon, label, onPress, disabled, active }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; active?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} android_ripple={{ color: '#ffffff22' }}
+    <Press onPress={onPress} disabled={disabled} label={label} pressed={0.94}
       style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 18, borderRadius: 14, backgroundColor: active ? c.purpleSoft : c.card, borderWidth: 1, borderColor: active ? c.purple : c.line, opacity: disabled ? 0.45 : 1 }}>
       <Icon name={icon} size={32} color={c.purple} />
       <T size={13} bold>{label}</T>
-    </Pressable>
+    </Press>
   );
 }
 

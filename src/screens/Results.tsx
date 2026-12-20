@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Card, Icon, Select, T, Title, c } from '../ui';
+import { View } from 'react-native';
+import { Card, FadeIn, Icon, Press, Select, T, c, stagger } from '../ui';
 import { listAttempts, type Exam } from '../db';
 
 export default function Results({ open }: { open: (exam: Exam, attemptId: number) => void }) {
@@ -10,12 +10,10 @@ export default function Results({ open }: { open: (exam: Exam, attemptId: number
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort();
   return (
     <>
-      <Title>Results</Title>
       {!all.length && (
-        <Card style={{ alignItems: 'center', gap: 10, padding: 24 }}>
-          <Icon name="clipboard-check-outline" size={40} color={c.dim} />
-          <T center color={c.dim}>Nothing checked yet.</T>
-        </Card>
+        <FadeIn><Card style={{ alignItems: 'center', padding: 28 }}>
+          <Icon name="clipboard-check-outline" size={44} color={c.dim} />
+        </Card></FadeIn>
       )}
       {all.length > 3 && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -23,8 +21,8 @@ export default function Results({ open }: { open: (exam: Exam, attemptId: number
           <View style={{ flex: 1 }}><Select label="Subject" value={subject} options={uniq(all.filter(a => !board || a.board === board).map(a => a.subject))} allLabel="All" onChange={setSubject} /></View>
         </View>
       )}
-      {all.filter(a => (!board || a.board === board) && (!subject || a.subject === subject)).map(a => (
-        <Pressable key={a.attemptId} onPress={() => open(a, a.attemptId)} accessibilityRole="button">
+      {all.filter(a => (!board || a.board === board) && (!subject || a.subject === subject)).map((a, i) => (
+        <FadeIn key={a.attemptId} delay={stagger(i)}><Press onPress={() => open(a, a.attemptId)} pressed={0.98}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1, gap: 3 }}>
               <T bold>{a.title}</T>
@@ -32,7 +30,7 @@ export default function Results({ open }: { open: (exam: Exam, attemptId: number
             </View>
             <T bold size={20} color={c.green}>{`${a.correct}/${a.total}`}</T>
           </Card>
-        </Pressable>
+        </Press></FadeIn>
       ))}
     </>
   );

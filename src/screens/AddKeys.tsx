@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, Image, Pressable, View } from 'react-native';
-import { BigAction, Button, Card, Icon, Input, Select, T, Title, c } from '../ui';
+import { Alert, Image, View } from 'react-native';
+import { BigAction, Button, Card, FadeIn, Icon, Input, Press, Select, T, c } from '../ui';
 import { saveSets } from '../db';
 import { capturePages, pickKeyFile, readKeys, readKeysPages, readKeysText } from '../ai';
 import { BOARDS, SUBJECTS } from '../data';
@@ -45,7 +45,6 @@ export default function AddKeys({ done }: { done: () => void }) {
     try {
       const r = await capturePages(24 - pages.length);
       setPages(p => [...p, ...r.pages].slice(0, 24));
-      if (r.fallback && r.pages.length) Alert.alert('Basic camera used', 'The page scanner could not start on this phone, so the normal camera took this photo. Take one photo per page.');
     } catch (e) { Alert.alert('Camera problem', (e as Error).message); }
   };
   const file = () => run(async () => {
@@ -55,7 +54,6 @@ export default function AddKeys({ done }: { done: () => void }) {
 
   return (
     <>
-      <Title>Add answers</Title>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <BigAction icon="camera-outline" label="Scan" onPress={scan} disabled={busy} />
         <BigAction icon="clipboard-text-outline" label="Paste" active={mode === 'paste'} onPress={() => setMode(mode === 'paste' ? null : 'paste')} disabled={busy} />
@@ -63,38 +61,38 @@ export default function AddKeys({ done }: { done: () => void }) {
       </View>
 
       {pages.length > 0 && (
-        <Card>
+        <FadeIn><Card>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {pages.map((b, i) => (
-              <Pressable key={i} accessibilityLabel={`Remove page ${i + 1}`} onPress={() => setPages(p => p.filter((_, j) => j !== i))}>
+              <Press key={i} label={`Remove page ${i + 1}`} onPress={() => setPages(p => p.filter((_, j) => j !== i))}>
                 <Image source={{ uri: `data:image/jpeg;base64,${b}` }} style={{ width: 70, height: 94, borderRadius: 6 }} />
                 <View style={{ position: 'absolute', top: 2, right: 2, backgroundColor: '#000a', borderRadius: 9 }}><Icon name="close" size={16} /></View>
-              </Pressable>
+              </Press>
             ))}
           </View>
           <Button icon="creation" title={busy ? (progress || 'Reading…') : `Read ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`} busy={busy} disabled={busy}
             onPress={() => run(async () => { const r = await readKeysPages(pages, board, school, subject, (d, t) => setProgress(d >= t ? '' : `Pages ${d + 1}–${Math.min(d + 5, t)} of ${t}…`)); setPages([]); return r; })} />
-        </Card>
+        </Card></FadeIn>
       )}
 
       {mode === 'paste' && (
-        <Card>
+        <FadeIn y={8}><Card>
           <Input multiline placeholder="Paste answers: 1-B 2-C 3-A…" value={pasted} onChangeText={setPasted} style={{ minHeight: 120, textAlignVertical: 'top' }} />
           <Button icon="creation" title={busy ? 'Reading…' : 'Read'} busy={busy} disabled={!pasted.trim() || busy} onPress={() => run(async () => { const r = await readKeysText(pasted, board, school, subject); setPasted(''); return r; })} />
-        </Card>
+        </Card></FadeIn>
       )}
 
-      <Pressable onPress={() => setDetails(d => !d)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}>
+      <Press onPress={() => setDetails(d => !d)} label="Details" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}>
+        <Icon name="tune-variant" size={20} color={c.dim} />
+        <T color={c.dim}>Details</T>
         <Icon name={details ? 'chevron-up' : 'chevron-down'} size={20} color={c.dim} />
-        <T color={c.dim}>Board, subject, school (optional)</T>
-      </Pressable>
+      </Press>
       {details && (
-        <Card>
+        <FadeIn y={8}><Card>
           <Select label="Board" value={board} options={BOARDS} onChange={setBoard} allowOther />
           <Select label="Subject" value={subject} options={SUBJECTS} onChange={setSubject} allowOther />
           <Input placeholder="School" value={school} onChangeText={setSchool} />
-          <T size={12} color={c.dim}>Used only when the pages don't say.</T>
-        </Card>
+        </Card></FadeIn>
       )}
     </>
   );
