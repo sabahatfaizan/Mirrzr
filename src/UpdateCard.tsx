@@ -1,27 +1,29 @@
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
-import { Button, Card, FadeIn, Icon, T, c } from './ui';
-import { checkUpdate, installUpdate, type Update } from './update';
+import { View } from 'react-native';
+import { Card, FadeIn, Icon, Press, Pulse, T, c } from './ui';
+import UpdateSheet from './UpdateSheet';
+import { checkUpdate, cleanOldUpdates, type Update } from './update';
 
-/** Checks for a newer build when it appears and offers a one-tap update. Shows nothing when up to date. */
-export default function UpdateCard() {
+/** On Home: looks for a newer build, shows a card, and opens the update window once by itself when the app is ready. */
+export default function UpdateCard({ ready }: { ready: boolean }) {
   const [up, setUp] = useState<Update | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { checkUpdate().then(setUp).catch(() => {}); }, []);
+  const [open, setOpen] = useState(false);
+  const [offered, setOffered] = useState(false);
+  useEffect(() => { cleanOldUpdates(); checkUpdate().then(setUp).catch(() => {}); }, []);
+  useEffect(() => { if (ready && up && !offered) { setOffered(true); setOpen(true); } }, [ready, up, offered]);
   if (!up) return null;
-  const go = async () => {
-    setBusy(true);
-    try { await installUpdate(up); }
-    catch (e) { Alert.alert('Update failed', (e as Error).message); }
-    finally { setBusy(false); }
-  };
   return (
-    <FadeIn>
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: c.purple }}>
-        <Icon name="cloud-download-outline" size={28} color={c.purple} />
-        <View style={{ flex: 1 }}><T bold>Update ready</T><T size={12} color={c.dim}>{`Build ${up.build} · ${up.mb} MB`}</T></View>
-        <Button icon="download" title={busy ? 'Getting…' : 'Update'} busy={busy} disabled={busy} onPress={go} />
-      </Card>
-    </FadeIn>
+    <>
+      <FadeIn>
+        <Press onPress={() => setOpen(true)} pressed={0.98} label="Update ready">
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: c.purple, backgroundColor: c.purpleSoft }}>
+            <Pulse><Icon name="cloud-download-outline" size={28} color={c.purple} /></Pulse>
+            <View style={{ flex: 1 }}><T bold>Update ready</T><T size={12} color={c.dim}>{`Build ${up.build} · ${up.mb} MB`}</T></View>
+            <Icon name="chevron-right" color={c.purple} />
+          </Card>
+        </Press>
+      </FadeIn>
+      <UpdateSheet update={up} visible={open} onClose={() => setOpen(false)} />
+    </>
   );
 }

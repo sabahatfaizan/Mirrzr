@@ -7,7 +7,8 @@ import { Button, Card, FadeIn, Icon, Input, Press, T, Title, c } from '../ui';
 import { PROVIDERS, getApiKey, getModel, getProvider, setApiKey, setModel, setProvider, testAi, type Provider } from '../ai';
 import { exportLibrary, saveSets } from '../db';
 import { toSets } from '../extract.ts';
-import { checkUpdate, currentBuild, installUpdate } from '../update';
+import UpdateSheet from '../UpdateSheet';
+import { checkUpdate, currentBuild, type Update } from '../update';
 
 export default function Settings() {
   const [provider, setP] = useState<Provider>(getProvider);
@@ -24,12 +25,14 @@ export default function Settings() {
     finally { setTesting(false); }
   };
   const [checking, setChecking] = useState(false);
+  const [found, setFound] = useState<Update | null>(null);
+  const [showUpdate, setShowUpdate] = useState(false);
   const update = async () => {
     setChecking(true);
     try {
       const u = await checkUpdate();
       if (!u) Alert.alert('Up to date', `Build ${currentBuild()}`);
-      else Alert.alert('Update ready', `Build ${u.build} · ${u.mb} MB`, [{ text: 'Later' }, { text: 'Update', onPress: () => installUpdate(u).catch(e => Alert.alert('Update failed', (e as Error).message)) }]);
+      else { setFound(u); setShowUpdate(true); }
     } catch (e) { Alert.alert('Could not check', (e as Error).message); }
     finally { setChecking(false); }
   };
@@ -86,6 +89,7 @@ export default function Settings() {
         </View>
       </Card></FadeIn>
       <FadeIn delay={200}><Button ghost icon="cloud-download-outline" title="Check for updates" busy={checking} disabled={checking} onPress={update} /></FadeIn>
+      {found && <UpdateSheet update={found} visible={showUpdate} onClose={() => setShowUpdate(false)} />}
     </>
   );
 }

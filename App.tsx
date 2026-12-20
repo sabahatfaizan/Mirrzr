@@ -56,13 +56,13 @@ class Guard extends Component<{ children: ReactNode }, { error?: Error }> {
   }
 }
 
-function Home({ go }: { go: (r: Route) => void }) {
+function Home({ go, ready }: { go: (r: Route) => void; ready: boolean }) {
   const exams = listExams().length;
   const recent = listAttempts().slice(0, 3);
   const hasKey = !!getApiKey();
   return (
     <>
-      <UpdateCard />
+      <UpdateCard ready={ready} />
       {!hasKey && (
         <Card style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>Set up the AI (free)</T></View>
@@ -125,7 +125,7 @@ export default function App() {
         </View>
         <ScrollView key={stack.length + route.name} contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
           <FadeIn y={10}><Guard>
-            {route.name === 'home' && <Home go={go} />}
+            {route.name === 'home' && <Home go={go} ready={!splash} />}
             {route.name === 'scan' && <Scan addKeys={() => go({ name: 'addkeys' })} done={(exam, attemptId) => setStack([{ name: 'home' }, { name: 'result', exam, attemptId }])} />}
             {route.name === 'result' && <Result exam={route.exam} attemptId={route.attemptId} scanAgain={() => tab('scan')} />}
             {route.name === 'results' && <Results open={(exam, attemptId) => go({ name: 'result', exam, attemptId })} />}
