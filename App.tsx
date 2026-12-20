@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Card, Icon, Input, Logo, Select, T, Title, c, type IconName } from './src/ui';
+import { Button, Card, Icon, Input, Logo, Select, T, Title, c, type IconName } from './src/ui';
 import { listAttempts, listExams, type Exam } from './src/db';
 import { PROVIDERS, getApiKey, getModel, getProvider, setApiKey, setModel, setProvider, type Provider } from './src/ai';
 import Keys from './src/screens/Keys';
