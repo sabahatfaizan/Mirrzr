@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -19,8 +24,24 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npx expo prebuild -p android --no-install
+      - name: Sign with the fixed key and raise the version
+        # A new throwaway key each build would make Android refuse to install over the old copy.
+        run: |
+          cp keystore/debug.keystore android/app/debug.keystore
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
       - run: cd android && ./gradlew assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: MCQ-Grader-apk
           path: android/app/build/outputs/apk/release/app-release.apk
+      - name: Publish to the latest-apk release (shown in Cznnect Admin > My apps)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk mcq-grader.apk
+          CURRENT=$(gh release view latest-apk --json body -q .body 2>/dev/null | sed -n 's/^Build \([0-9][0-9]*\).*/\1/p' | head -1)
+          if [ -n "$CURRENT" ] && [ "$CURRENT" -gt "$GITHUB_RUN_NUMBER" ]; then echo "A newer build is already published."; exit 0; fi
+          gh release view latest-apk >/dev/null 2>&1 || gh release create latest-apk --title "Latest MCQ Grader APK" --notes "Starting" --target "$GITHUB_SHA"
+          gh release upload latest-apk mcq-grader.apk --clobber
+          gh release edit latest-apk --notes "Build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA:0:7}). Updated automatically on every push to main."
