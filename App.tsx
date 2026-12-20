@@ -6,6 +6,7 @@ import { Button, Card, FadeIn, Icon, Logo, Press, Pulse, T, c, stagger, type Ico
 import { listAttempts, listExams, type Exam } from './src/db';
 import { getApiKey } from './src/ai';
 import UpdateCard from './src/UpdateCard';
+import Splash from './src/Splash';
 import Keys from './src/screens/Keys';
 import AddKeys from './src/screens/AddKeys';
 import Scan from './src/screens/Scan';
@@ -64,7 +65,8 @@ function Home({ go }: { go: (r: Route) => void }) {
       <UpdateCard />
       {!hasKey && (
         <Card style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>Set up the free AI</T></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>Set up the AI (free)</T></View>
+          <T color={c.dim}>Get a free key, then paste it in Settings.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}><Button ghost icon="open-in-new" title="Get key" onPress={() => Linking.openURL('https://aistudio.google.com/apikey')} /></View>
             <View style={{ flex: 1 }}><Button icon="cog-outline" title="Settings" onPress={() => go({ name: 'settings' })} /></View>
@@ -72,15 +74,16 @@ function Home({ go }: { go: (r: Route) => void }) {
         </Card>
       )}
       <Press onPress={() => go({ name: exams ? 'scan' : 'addkeys' })} label={exams ? 'Scan your paper' : 'Add answers'} pressed={0.97}>
-        <Card style={{ alignItems: 'center', paddingVertical: 48, backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep }}>
-          <Pulse><Icon name={exams ? 'camera-outline' : 'key-plus'} size={64} color={c.purple} /></Pulse>
+        <Card style={{ alignItems: 'center', paddingVertical: 44, backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep }}>
+          <Pulse><Icon name={exams ? 'camera-outline' : 'key-plus'} size={60} color={c.purple} /></Pulse>
+          <T bold size={17}>{exams ? 'Scan your paper' : 'Add answers to start'}</T>
         </Card>
       </Press>
+      {recent.length > 0 && <T bold color={c.dim}>Recent</T>}
       {recent.map((a, i) => (
         <FadeIn key={a.attemptId} delay={150 + stagger(i)}>
           <Press onPress={() => go({ name: 'result', exam: a, attemptId: a.attemptId })} pressed={0.98}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Icon name="clipboard-check-outline" color={c.dim} />
               <View style={{ flex: 1 }}><T bold>{a.title}</T><T size={12} color={c.dim}>{new Date(a.takenAt).toLocaleDateString('en-GB')}</T></View>
               <T bold size={20} color={c.green}>{`${a.correct}/${a.total}`}</T>
             </Card>
@@ -92,6 +95,7 @@ function Home({ go }: { go: (r: Route) => void }) {
 }
 
 export default function App() {
+  const [splash, setSplash] = useState(true);
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const route = stack[stack.length - 1];
   const go = (r: Route) => setStack(s => [...s, r]);
@@ -117,6 +121,7 @@ export default function App() {
             <Press label="Back" onPress={back} hitSlop={10}><Icon name="arrow-left" size={24} /></Press>
           )}
           <Logo size={30} />
+          <T bold size={18}>MCQ Grader</T>
         </View>
         <ScrollView key={stack.length + route.name} contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
           <FadeIn y={10}><Guard>
@@ -132,6 +137,7 @@ export default function App() {
         <View style={{ flexDirection: 'row', backgroundColor: c.bar, paddingVertical: 8 }}>
           {tabs.map(([name, label, icon, iconOn]) => <TabItem key={name} label={label} icon={icon} iconOn={iconOn} on={active === name} onPress={() => tab(name)} />)}
         </View>
+        {splash && <Splash onDone={() => setSplash(false)} />}
       </SafeAreaView>
     </SafeAreaProvider>
   );

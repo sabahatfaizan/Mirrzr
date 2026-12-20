@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { Button, Card, FadeIn, Icon, Press, Select, T, c, stagger } from '../ui';
+import { Button, Card, FadeIn, Icon, Press, Select, T, Title, c, stagger } from '../ui';
 import { deleteExam, listExams } from '../db';
 
 export default function Keys({ add }: { add: () => void }) {
@@ -14,10 +14,12 @@ export default function Keys({ add }: { add: () => void }) {
 
   return (
     <>
-      <Button icon="plus" title="Add" onPress={add} />
+      <Title>Answer keys</Title>
+      <Button icon="plus" title="Add answers" onPress={add} />
       {!exams.length && (
-        <FadeIn><Card style={{ alignItems: 'center', padding: 28 }}>
-          <Icon name="key-outline" size={44} color={c.dim} />
+        <FadeIn><Card style={{ alignItems: 'center', gap: 10, padding: 24 }}>
+          <Icon name="key-outline" size={40} color={c.dim} />
+          <T center color={c.dim}>No answers yet. Add them once, then just scan your papers.</T>
         </Card></FadeIn>
       )}
       {exams.length > 3 && (

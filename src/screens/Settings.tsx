@@ -3,7 +3,7 @@ import { Alert, Linking, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
-import { Button, Card, FadeIn, Icon, Input, Press, T, c } from '../ui';
+import { Button, Card, FadeIn, Icon, Input, Press, T, Title, c } from '../ui';
 import { PROVIDERS, getApiKey, getModel, getProvider, setApiKey, setModel, setProvider, testAi, type Provider } from '../ai';
 import { exportLibrary, saveSets } from '../db';
 import { toSets } from '../extract.ts';
@@ -54,15 +54,15 @@ export default function Settings() {
 
   return (
     <>
+      <Title>Settings</Title>
       <FadeIn><Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>AI</T></View>
-        <Input placeholder="Key" autoCapitalize="none" autoCorrect={false} secureTextEntry value={key} onChangeText={v => { setKey(v); setApiKey(provider, v); }} />
+        <Input placeholder="Paste your key here" autoCapitalize="none" autoCorrect={false} secureTextEntry value={key} onChangeText={v => { setKey(v); setApiKey(provider, v); }} />
         {provider === 'gemini' && <Button ghost icon="open-in-new" title="Get a free key" onPress={() => Linking.openURL('https://aistudio.google.com/apikey')} />}
         <Button icon="check-circle-outline" title={testing ? 'Testing…' : 'Test'} busy={testing} disabled={!key.trim() || testing} onPress={test} />
         <Press onPress={() => setMore(m => !m)} label="More" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
-          <Icon name="tune-variant" size={20} color={c.dim} />
-          <T color={c.dim}>More</T>
           <Icon name={more ? 'chevron-up' : 'chevron-down'} size={20} color={c.dim} />
+          <T color={c.dim}>Change AI provider or model</T>
         </Press>
         {more && (
           <FadeIn y={8}>
@@ -79,6 +79,7 @@ export default function Settings() {
         )}
       </Card></FadeIn>
       <FadeIn delay={120}><Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="database-outline" color={c.purple} /><T bold>Answer library</T></View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Button ghost icon="export-variant" title="Back up" onPress={backup} /></View>
           <View style={{ flex: 1 }}><Button ghost icon="import" title="Restore" onPress={restore} /></View>

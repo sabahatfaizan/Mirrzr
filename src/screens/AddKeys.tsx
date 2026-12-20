@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Image, View } from 'react-native';
-import { BigAction, Button, Card, FadeIn, Icon, Input, Press, Select, T, c } from '../ui';
+import { BigAction, Button, Card, FadeIn, Icon, Input, Press, Select, T, Title, c } from '../ui';
 import { saveSets } from '../db';
 import { capturePages, pickKeyFile, readKeys, readKeysPages, readKeysText } from '../ai';
 import { BOARDS, SUBJECTS } from '../data';
@@ -54,6 +54,7 @@ export default function AddKeys({ done }: { done: () => void }) {
 
   return (
     <>
+      <Title>Add answers</Title>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <BigAction icon="camera-outline" label="Scan" onPress={scan} disabled={busy} />
         <BigAction icon="clipboard-text-outline" label="Paste" active={mode === 'paste'} onPress={() => setMode(mode === 'paste' ? null : 'paste')} disabled={busy} />
@@ -83,15 +84,15 @@ export default function AddKeys({ done }: { done: () => void }) {
       )}
 
       <Press onPress={() => setDetails(d => !d)} label="Details" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}>
-        <Icon name="tune-variant" size={20} color={c.dim} />
-        <T color={c.dim}>Details</T>
         <Icon name={details ? 'chevron-up' : 'chevron-down'} size={20} color={c.dim} />
+        <T color={c.dim}>Board, subject, school (optional)</T>
       </Press>
       {details && (
         <FadeIn y={8}><Card>
           <Select label="Board" value={board} options={BOARDS} onChange={setBoard} allowOther />
           <Select label="Subject" value={subject} options={SUBJECTS} onChange={setSubject} allowOther />
           <Input placeholder="School" value={school} onChangeText={setSchool} />
+          <T size={12} color={c.dim}>Used only when the pages don't say.</T>
         </Card></FadeIn>
       )}
     </>

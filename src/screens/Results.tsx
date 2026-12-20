@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Card, FadeIn, Icon, Press, Select, T, c, stagger } from '../ui';
+import { Card, FadeIn, Icon, Press, Select, T, Title, c, stagger } from '../ui';
 import { listAttempts, type Exam } from '../db';
 
 export default function Results({ open }: { open: (exam: Exam, attemptId: number) => void }) {
@@ -10,9 +10,11 @@ export default function Results({ open }: { open: (exam: Exam, attemptId: number
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort();
   return (
     <>
+      <Title>Results</Title>
       {!all.length && (
-        <FadeIn><Card style={{ alignItems: 'center', padding: 28 }}>
-          <Icon name="clipboard-check-outline" size={44} color={c.dim} />
+        <FadeIn><Card style={{ alignItems: 'center', gap: 10, padding: 24 }}>
+          <Icon name="clipboard-check-outline" size={40} color={c.dim} />
+          <T center color={c.dim}>Nothing checked yet.</T>
         </Card></FadeIn>
       )}
       {all.length > 3 && (

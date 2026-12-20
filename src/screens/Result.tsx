@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, FadeIn, GrowBar, Icon, Press, T, c, stagger, useCount, type IconName } from '../ui';
+import { Button, Card, FadeIn, Icon, Press, T, c, stagger, useCount, type IconName } from '../ui';
 import { getAttempt, getKey, type Exam } from '../db';
 import { score, status, type Status } from '../score.ts';
 
@@ -23,11 +23,13 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
       <T bold center size={20}>{exam.title}</T>
       <T bold center size={13}>{[exam.board, exam.school, exam.year].filter(Boolean).join(' - ')}</T>
       <Card style={{ alignItems: 'center', paddingVertical: 20 }}>
-        <T bold size={38} color={c.green}>{`${shown}/${exam.total}`}</T>
-        <View style={{ alignSelf: 'stretch', marginVertical: 12 }}><GrowBar pct={r.accuracy} /></View>
-        <T size={13} color={c.dim}>{new Date(takenAt).toLocaleDateString('en-GB')}</T>
+        <T bold size={30} color={c.green}>{`${shown}/${exam.total}`}</T>
+        <T size={11} color={c.dim}>SCORE</T>
+        <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: c.line, marginVertical: 10 }} />
+        <T size={13} color={c.dim}>{`Checked on ${new Date(takenAt).toLocaleDateString('en-GB')}`}</T>
       </Card>
       <Card>
+        <T bold center size={17} color={c.green}>Analysis Report</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
           {tiles.map(([icon, label, value, color], i) => (
             <FadeIn key={label} delay={120 + i * 70} style={{ width: '48.5%' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 8, backgroundColor: c.head }}>

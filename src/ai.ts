@@ -56,7 +56,9 @@ export async function pickKeyFile(): Promise<{ name: string; block: Part } | nul
 const fail = (res: Response, body: any) => {
   const raw = body?.error?.message ?? body?.error ?? '';
   const detail = typeof raw === 'string' ? raw.slice(0, 160) : '';
-  if (res.status === 429) return new Error('The free limit was reached. Wait a minute and try again, or choose another AI in Settings.');
+  if (res.status === 429) return new Error(/limit:\s*0/i.test(String(raw)) || /not available|no free/i.test(String(raw))
+    ? `Google gives this key no free use of this model. Make a new key at aistudio.google.com/apikey (choose "Create API key in new project") and paste it again. ${detail}`.trim()
+    : `Google says the free limit was reached. Wait a minute and try again. ${detail}`.trim());
   if (res.status === 401 || res.status === 403 || (res.status === 400 && /key/i.test(detail))) return new Error(`The AI did not accept your key. Check it in Settings. ${detail}`.trim());
   return new Error(`AI error ${res.status}. ${detail}`.trim());
 };
@@ -71,6 +73,8 @@ async function pickGeminiModel(key: string): Promise<string | null> {
     return (stable.length ? stable : names).sort((x, y) => y.localeCompare(x, undefined, { numeric: true }))[0] ?? null;
   } catch { return null; }
 }
+
+const GEMINI_BACKUPS = ['gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
 
 // One call, whichever provider is chosen. Returns the reply text, which must be JSON.
 async function askModel(parts: Part[], prompt: string): Promise<string> {
@@ -114,9 +118,18 @@ async function askModel(parts: Part[], prompt: string): Promise<string> {
   };
   const post = (model: string) => { const r = build(model); return fetch(r.url, { method: 'POST', ...r.init }).catch(() => { throw new Error('No connection. The AI needs internet.'); }); };
   let res = await post(getModel(provider));
-  if (res.status === 404 && provider === 'gemini') {
-    const alt = await pickGeminiModel(key);
-    if (alt) { setModel(provider, alt); res = await post(alt); }
+  // A new free key often has no quota for one Gemini model but plenty for another, so on "limit reached" or "not found"
+  // the other models are tried in turn and the one that works is remembered.
+  if ((res.status === 404 || res.status === 429) && provider === 'gemini') {
+    const tried = [getModel(provider)];
+    const found = res.status === 404 ? await pickGeminiModel(key) : null;
+    for (const alt of [found, ...GEMINI_BACKUPS]) {
+      if (!alt || tried.includes(alt)) continue;
+      tried.push(alt);
+      const next = await post(alt);
+      if (next.ok) { setModel(provider, alt); res = next; break; }
+      if (next.status !== 404 && next.status !== 429) { res = next; break; }
+    }
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw fail(res, body);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Image, View } from 'react-native';
-import { Button, Card, FadeIn, Icon, Press, Pulse, Select, T, c, stagger } from '../ui';
+import { Button, Card, FadeIn, Icon, Press, Pulse, Select, T, Title, c, stagger } from '../ui';
 import { getKey, listExams, saveAttempt, type Exam } from '../db';
 import { capturePages, getPhoto, readSheet } from '../ai';
 import { score } from '../score.ts';
@@ -42,7 +42,8 @@ export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: 
 
   if (!exams.length) return (
     <FadeIn><Card style={{ alignItems: 'center', gap: 16, padding: 28 }}>
-      <Pulse><Icon name="key-outline" size={48} color={c.purple} /></Pulse>
+      <Pulse><Icon name="key-outline" size={44} color={c.purple} /></Pulse>
+      <T center>Add the answers first. Then scanning a paper takes one tap.</T>
       <Button icon="plus" title="Add answers" onPress={addKeys} />
     </Card></FadeIn>
   );
@@ -52,6 +53,7 @@ export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: 
     const list = byBoard.filter(e => !subject || e.subject === subject);
     return (
       <>
+        <Title>Which exam?</Title>
         {exams.length > 3 && (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}><Select label="Board" value={board} options={uniq(exams.map(e => e.board))} allLabel="All" onChange={v => { setBoard(v); setSubject(''); }} /></View>
@@ -82,6 +84,7 @@ export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: 
       <Press onPress={take} disabled={busy} label="Scan your paper" pressed={0.97}>
         <Card style={{ alignItems: 'center', paddingVertical: 40, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.purple }}>
           {images.length ? <Icon name="camera-plus-outline" size={52} color={c.purple} /> : <Pulse><Icon name="camera-outline" size={52} color={c.purple} /></Pulse>}
+          <T color={c.dim} size={12}>{images.length ? 'Tap to add another page' : 'Tap to scan your paper'}</T>
         </Card>
       </Press>
       {images.length > 0 && (
@@ -95,7 +98,7 @@ export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: 
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View style={{ flex: 1 }}><Button ghost icon="image-outline" label="Gallery" disabled={busy} onPress={gallery} /></View>
+        <View style={{ flex: 1 }}><Button ghost icon="image-outline" title="Gallery" disabled={busy} onPress={gallery} /></View>
         <View style={{ flex: 2 }}><Button icon="check-decagram-outline" title={busy ? 'Checking…' : 'Check'} busy={busy} disabled={!images.length} onPress={check} /></View>
       </View>
     </>
