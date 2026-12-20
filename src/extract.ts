@@ -38,3 +38,19 @@ export function toPicks(json: any, total: number) {
   }
   return { picks, unclear };
 }
+
+const identity = (s: FoundSet) => [s.board, s.school, s.subject, s.year, s.title].map(x => x.toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
+
+/** Keys read from different pages that belong to the same exam become one key. Later pages win on a clash. */
+export function mergeSets(sets: FoundSet[]): FoundSet[] {
+  const out = new Map<string, FoundSet>();
+  for (const s of sets) {
+    const id = identity(s);
+    const have = out.get(id);
+    if (!have) { out.set(id, { ...s, key: { ...s.key } }); continue; }
+    have.key = { ...have.key, ...s.key };
+    have.total = Math.max(0, ...Object.keys(have.key).map(Number));
+    have.missing = Array.from({ length: have.total }, (_, i) => i + 1).filter(q => !have.key[q]);
+  }
+  return [...out.values()];
+}

@@ -20,7 +20,7 @@ jobs:
       - name: Install (Expo picks matching versions)
         run: |
           npm install expo@latest --legacy-peer-deps
-          npx expo install react react-native expo-sqlite expo-image-picker expo-image-manipulator expo-status-bar expo-document-picker expo-file-system expo-secure-store @expo/vector-icons expo-font react-native-safe-area-context typescript @types/react -- --legacy-peer-deps
+          npx expo install react react-native expo-sqlite expo-image-picker expo-image-manipulator expo-status-bar expo-document-picker expo-file-system expo-secure-store expo-sharing react-native-document-scanner-plugin @expo/vector-icons expo-font react-native-safe-area-context typescript @types/react -- --legacy-peer-deps
       - run: npm test
       - run: npm run typecheck
       - run: npx expo prebuild -p android --no-install

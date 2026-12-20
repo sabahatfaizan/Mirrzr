@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Image, Pressable, View } from 'react-native';
 import { Button, Card, Icon, Select, T, Title, c } from '../ui';
 import { getKey, listExams, saveAttempt, type Exam } from '../db';
-import { getPhoto, readSheet } from '../ai';
+import { getPhoto, readSheet, scanPages } from '../ai';
 import { score } from '../score.ts';
 
 export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: number) => void; addKeys: () => void }) {
@@ -16,7 +16,12 @@ export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: 
 
   const add = async (camera: boolean) => {
     try {
-      const img = await getPhoto(camera);
+      if (camera) {
+        const pages = await scanPages(Math.max(1, 4 - images.length));
+        setImages(i => [...i, ...pages].slice(0, 4));
+        return;
+      }
+      const img = await getPhoto(false);
       if (img) setImages(i => [...i, img]);
     } catch (e) { Alert.alert('Photo failed', (e as Error).message); }
   };

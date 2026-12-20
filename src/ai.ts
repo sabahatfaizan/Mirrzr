@@ -3,7 +3,9 @@ import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as SecureStore from 'expo-secure-store';
-import { parseJson, toPicks, toSets } from './extract.ts';
+import DocumentScanner from 'react-native-document-scanner-plugin';
+import { PermissionsAndroid, Platform } from 'react-native';
+import { mergeSets, parseJson, toPicks, toSets } from './extract.ts';
 
 // Keys are typed in by the phone's owner and kept in encrypted storage. They are never in the code or the APK.
 export type Provider = 'gemini' | 'openai' | 'anthropic';
@@ -23,13 +25,13 @@ export const setModel = (p: Provider, v: string) => SecureStore.setItem(`model_$
 type Part = { kind: 'image'; data: string } | { kind: 'pdf'; data: string } | { kind: 'text'; text: string };
 const image = (data: string): Part => ({ kind: 'image', data });
 
-async function shrink(uri: string, width?: number, height?: number) {
+async function shrink(uri: string, width?: number, height?: number, maxSide = 1800) {
   const ctx = ImageManipulator.manipulate(uri);
   let img = await ctx.renderAsync();
   width ??= img.width;
   height ??= img.height;
-  if (Math.max(width, height) > 1800) {
-    ctx.resize(width > height ? { width: 1800 } : { height: 1800 });
+  if (Math.max(width, height) > maxSide) {
+    ctx.resize(width > height ? { width: maxSide } : { height: maxSide });
     img = await ctx.renderAsync();
   }
   return (await img.saveAsync({ compress: 0.85, format: SaveFormat.JPEG, base64: true })).base64!;
@@ -73,7 +75,7 @@ async function askModel(parts: Part[], prompt: string): Promise<string> {
       headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [...parts.map(p => p.kind === 'text' ? { text: p.text } : { inline_data: { mime_type: p.kind === 'pdf' ? 'application/pdf' : 'image/jpeg', data: p.data } }), { text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+        generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 60000 },
       }),
     };
   } else if (provider === 'openai') {
@@ -130,4 +132,34 @@ export async function readSheet(images: string[], total: number) {
   const json = await claude(images.map(image),
     `These photos show a student's MCQ answer sheet. Answers are marked with a tick or check mark (or a filled circle) on the chosen option. Options A/B/C/D may be written ক/খ/গ/ঘ or 1/2/3/4; report them as A, B, C, D. The sheet has questions 1 to ${total}. Include every number. Use null if nothing is marked. If two options are marked or you cannot tell, use null and list the number in "unclear". Do not guess and do not solve the questions. Return ONLY JSON: {"answers":{"1":"B","2":null},"unclear":[3]}`);
   return toPicks(json, total);
+}
+
+/**
+ * CamScanner-style scanning: the phone's document scanner finds the page edges, crops and straightens each page,
+ * lets you retake or add pages, and can import from the gallery. Returns the pages as base64 JPEGs, sized to keep
+ * small print readable.
+ */
+export async function scanPages(maxPages = 24): Promise<string[]> {
+  if (Platform.OS === 'android') {
+    const ok = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
+    if (ok !== PermissionsAndroid.RESULTS.GRANTED) throw new Error('Camera permission is off. Allow it in the phone settings.');
+  }
+  const { scannedImages, status } = await DocumentScanner.scanDocument({ maxNumDocuments: maxPages, croppedImageQuality: 90, responseType: 'imageFilePath' as any });
+  if (status !== 'success' || !scannedImages?.length) return [];
+  const out: string[] = [];
+  for (const p of scannedImages) out.push(await shrink(/^(file|content):/.test(p) ? p : `file://${p}`, undefined, undefined, 2200));
+  return out;
+}
+
+const PAGES_NOTE = ' These are consecutive pages of one document. A key may continue from one page to the next, and one page may hold several keys, for different boards, schools, subjects or years. Read every key on every page.';
+/** Reads many scanned pages, a few at a time, and joins keys that run across pages. */
+export async function readKeysPages(pages: string[], board: string, school: string, subject: string, onProgress?: (done: number, total: number) => void) {
+  const all: ReturnType<typeof toSets> = [];
+  const size = 5;
+  for (let i = 0; i < pages.length; i += size) {
+    onProgress?.(i, pages.length);
+    all.push(...toSets(await claude(pages.slice(i, i + size).map(image), KEY_PROMPT + PAGES_NOTE), board, school, subject));
+  }
+  onProgress?.(pages.length, pages.length);
+  return mergeSets(all);
 }

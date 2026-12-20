@@ -13,12 +13,32 @@ db.execSync(`
 
 export const listExams = () => db.getAllSync<Exam>('SELECT id,board,school,subject,year,title,total FROM exams ORDER BY id DESC');
 export const getKey = (id: number): Key => JSON.parse(db.getFirstSync<{ key: string }>('SELECT key FROM exams WHERE id=?', [id])!.key);
+const same = (a: string, b: string) => a.toLowerCase().replace(/\s+/g, ' ').trim() === b.toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Saves keys into the library. A key for an exam already in the library replaces it (results are kept), so scanning a page twice never makes duplicates. */
 export function saveSets(sets: FoundSet[]) {
+  let added = 0;
+  let updated = 0;
   db.withTransactionSync(() => {
-    for (const s of sets)
-      db.runSync('INSERT INTO exams(board,school,subject,year,title,total,key) VALUES(?,?,?,?,?,?,?)', [s.board, s.school, s.subject, s.year, s.title, s.total, JSON.stringify(s.key)]);
+    const all = db.getAllSync<Exam>('SELECT id,board,school,subject,year,title,total FROM exams');
+    for (const s of sets) {
+      const hit = all.find(e => same(e.board, s.board) && same(e.school, s.school) && same(e.subject, s.subject) && same(e.year, s.year) && same(e.title, s.title));
+      if (hit) {
+        db.runSync('UPDATE exams SET total=?, key=? WHERE id=?', [s.total, JSON.stringify(s.key), hit.id]);
+        updated++;
+      } else {
+        db.runSync('INSERT INTO exams(board,school,subject,year,title,total,key) VALUES(?,?,?,?,?,?,?)', [s.board, s.school, s.subject, s.year, s.title, s.total, JSON.stringify(s.key)]);
+        added++;
+      }
+    }
   });
+  return { added, updated };
 }
+/** The whole library as plain data, for backup. */
+export const exportLibrary = () => ({
+  app: 'mcq-grader', version: 1,
+  exams: db.getAllSync<Exam & { key: string }>('SELECT * FROM exams ORDER BY board, subject, year, title').map(e => ({ board: e.board, school: e.school, subject: e.subject, year: e.year, title: e.title, total: e.total, key: JSON.parse(e.key) })),
+});
 export function deleteExam(id: number) {
   db.runSync('DELETE FROM attempts WHERE exam_id=?', [id]);
   db.runSync('DELETE FROM exams WHERE id=?', [id]);

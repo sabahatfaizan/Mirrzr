@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { score } from '../src/score.ts';
-import { parseJson, toPicks, toSets } from '../src/extract.ts';
+import { mergeSets, parseJson, toPicks, toSets } from '../src/extract.ts';
 
 test('scoring', () => {
   assert.deepEqual(score({ 1: 'A', 2: 'B', 3: 'C' }, { 1: 'A', 2: 'C', 3: null }, 3), { correct: 1, incorrect: 1, skipped: 1, accuracy: 33 });
@@ -20,4 +20,13 @@ test('subject typed by the user fills in when the file does not name one', () =>
 });
 test('missing or invalid sheet answers are unclear', () => {
   assert.deepEqual(toPicks({ answers: { 1: 'A', 2: null, 3: 'Z' }, unclear: ['1'] }, 4), { picks: { 1: null, 2: null, 3: null, 4: null }, unclear: [1, 3, 4] });
+});
+
+test('a key that runs over two pages becomes one key, other exams stay apart', () => {
+  const p1 = toSets({ exams: [{ board: 'Dhaka Board', subject: 'ICT', year: '2026', key: { 1: 'A', 2: 'B' } }, { board: 'Sylhet Board', subject: 'ICT', key: { 1: 'D' } }] });
+  const p2 = toSets({ exams: [{ board: 'dhaka  board', subject: 'ICT', year: '2026', key: { 3: 'C', 4: 'D' } }] });
+  const merged = mergeSets([...p1, ...p2]);
+  assert.equal(merged.length, 2);
+  const dhaka = merged.find(m => m.board === 'Dhaka Board')!;
+  assert.deepEqual([dhaka.total, dhaka.missing], [4, []]);
 });
