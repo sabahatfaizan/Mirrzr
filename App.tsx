@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, BackHandler, Easing, Linking, ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -135,6 +135,7 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
 
 export default function App() {
   const [showIntro, setShowIntro] = useState(true);
+  const finishIntro = useCallback(() => setShowIntro(false), []);
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const route = stack[stack.length - 1];
   const go = (r: Route) => setStack(s => [...s, r]);
@@ -151,7 +152,7 @@ export default function App() {
     return () => sub.remove();
   }, [stack.length]);
 
-  if (showIntro) return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#101114' }}><IntroSplash onDone={() => setShowIntro(false)} /></SafeAreaView></SafeAreaProvider>;
+  if (showIntro) return <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#101114' }}><IntroSplash onDone={finishIntro} /></SafeAreaView></SafeAreaProvider>;
 
   return (
     <SafeAreaProvider>
