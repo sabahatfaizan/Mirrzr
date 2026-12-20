@@ -25,7 +25,8 @@ export function toSets(json: any, board = '', school = '', subject = ''): FoundS
     const key: Key = {};
     for (const [q, a] of Object.entries(e?.key ?? {})) {
       const n = Number(q);
-      const letter = normaliseLetter(a);\n      if (Number.isInteger(n) && n >= 1 && n <= 200 && letter) key[n] = letter;
+      const letter = normaliseLetter(a);
+      if (Number.isInteger(n) && n >= 1 && n <= 200 && letter) key[n] = letter;
     }
     const total = Math.max(0, ...Object.keys(key).map(Number));
     const missing = Array.from({ length: total }, (_, i) => i + 1).filter(q => !key[q]);
