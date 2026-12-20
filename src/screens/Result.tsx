@@ -23,9 +23,9 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
       <T bold center size={13}>{[exam.board, exam.school, exam.year].filter(Boolean).join(' - ')}</T>
       <Card style={{ alignItems: 'center', paddingVertical: 20 }}>
         <T bold size={30} color={c.green}>{`${r.correct}/${exam.total}`}</T>
-        <T size={11} color={c.dim}>MARKS OBTAINED</T>
+        <T size={11} color={c.dim}>SCORE</T>
         <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: c.line, marginVertical: 10 }} />
-        <T size={13}>{`Checked on ${new Date(takenAt).toLocaleDateString('en-GB')}`}</T>
+        <T size={13} color={c.dim}>{`Checked on ${new Date(takenAt).toLocaleDateString('en-GB')}`}</T>
       </Card>
       <Card>
         <T bold center size={17} color={c.green}>Analysis Report</T>
@@ -52,7 +52,7 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
       </Card>
       {questions.map(q => {
         const s = status(picks[q], key[q]);
-        const [label, color] = unclear.includes(q) ? ['Unclear in photo', c.yellow]
+        const [label, color] = unclear.includes(q) ? ['Check photo', c.yellow]
           : s === 'correct' ? ['Correct', c.green] : s === 'incorrect' ? ['Incorrect', c.red] : ['Skipped', c.orange];
         return (
           <Card key={q} style={{ gap: 0 }}>
@@ -72,7 +72,7 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
           </Card>
         );
       })}
-      <Button icon="camera-outline" title="Scan another paper" onPress={scanAgain} />
+      <Button icon="camera-outline" title="Scan another" onPress={scanAgain} />
     </>
   );
 }

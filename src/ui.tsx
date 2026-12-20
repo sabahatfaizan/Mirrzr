@@ -86,6 +86,17 @@ const Row = ({ text, on, onPress }: { text: string; on: boolean; onPress: () => 
   </Pressable>
 );
 
+/** A large square tap target: an icon with one short word. */
+export function BigAction({ icon, label, onPress, disabled, active }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; active?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} android_ripple={{ color: '#ffffff22' }}
+      style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 18, borderRadius: 14, backgroundColor: active ? c.purpleSoft : c.card, borderWidth: 1, borderColor: active ? c.purple : c.line, opacity: disabled ? 0.45 : 1 }}>
+      <Icon name={icon} size={32} color={c.purple} />
+      <T size={13} bold>{label}</T>
+    </Pressable>
+  );
+}
+
 export const Title = ({ children }: { children: string }) => (
   <View style={{ alignItems: 'center', gap: 6, marginVertical: 6 }}>
     <T size={19} bold>{children}</T>

@@ -4,7 +4,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as SecureStore from 'expo-secure-store';
 import DocumentScanner from 'react-native-document-scanner-plugin';
-import { PermissionsAndroid, Platform } from 'react-native';
 import { mergeSets, parseJson, toPicks, toSets } from './extract.ts';
 
 // Keys are typed in by the phone's owner and kept in encrypted storage. They are never in the code or the APK.
@@ -55,52 +54,70 @@ export async function pickKeyFile(): Promise<{ name: string; block: Part } | nul
 }
 
 const fail = (res: Response, body: any) => {
-  const detail = body?.error?.message ?? body?.error ?? '';
-  if (res.status === 429) return new Error('The free limit was reached. Wait a minute and try again, or use another provider in Settings.');
-  if (res.status === 400 || res.status === 401 || res.status === 403) return new Error(`The AI refused the request. Check your key in Settings. ${typeof detail === 'string' ? detail.slice(0, 120) : ''}`.trim());
-  return new Error(`AI error ${res.status}. Try again.`);
+  const raw = body?.error?.message ?? body?.error ?? '';
+  const detail = typeof raw === 'string' ? raw.slice(0, 160) : '';
+  if (res.status === 429) return new Error('The free limit was reached. Wait a minute and try again, or choose another AI in Settings.');
+  if (res.status === 401 || res.status === 403 || (res.status === 400 && /key/i.test(detail))) return new Error(`The AI did not accept your key. Check it in Settings. ${detail}`.trim());
+  return new Error(`AI error ${res.status}. ${detail}`.trim());
 };
+
+// Google retires model names from time to time. When the saved one is gone, find a current Flash model and use it.
+async function pickGeminiModel(key: string): Promise<string | null> {
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    const body = await res.json();
+    const names: string[] = (body.models ?? []).filter((m: any) => m.supportedGenerationMethods?.includes('generateContent')).map((m: any) => String(m.name).replace('models/', '')).filter((n: string) => /flash/.test(n) && !/(image|tts|live|audio|embed)/.test(n));
+    const stable = names.filter(n => !/(lite|exp|preview|latest|thinking)/.test(n));
+    return (stable.length ? stable : names).sort((x, y) => y.localeCompare(x, undefined, { numeric: true }))[0] ?? null;
+  } catch { return null; }
+}
 
 // One call, whichever provider is chosen. Returns the reply text, which must be JSON.
 async function askModel(parts: Part[], prompt: string): Promise<string> {
   const provider = getProvider();
   const key = getApiKey(provider);
   if (!key) throw new Error(`Add your ${PROVIDERS[provider].label} key in Settings first.`);
-  const model = getModel(provider);
-  let url: string;
-  let init: RequestInit;
-  if (provider === 'gemini') {
-    url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-    init = {
-      headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [...parts.map(p => p.kind === 'text' ? { text: p.text } : { inline_data: { mime_type: p.kind === 'pdf' ? 'application/pdf' : 'image/jpeg', data: p.data } }), { text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 60000 },
-      }),
+  const build = (model: string): { url: string; init: RequestInit } => {
+    if (provider === 'gemini') return {
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      init: {
+        headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [...parts.map(p => p.kind === 'text' ? { text: p.text } : { inline_data: { mime_type: p.kind === 'pdf' ? 'application/pdf' : 'image/jpeg', data: p.data } }), { text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 60000 },
+        }),
+      },
     };
-  } else if (provider === 'openai') {
-    url = 'https://api.openai.com/v1/chat/completions';
-    init = {
-      headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model, temperature: 0, response_format: { type: 'json_object' },
-        messages: [{ role: 'user', content: [...parts.map(p => p.kind === 'text' ? { type: 'text', text: p.text }
-          : p.kind === 'image' ? { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${p.data}` } }
-          : { type: 'file', file: { filename: 'keys.pdf', file_data: `data:application/pdf;base64,${p.data}` } }), { type: 'text', text: prompt }] }],
-      }),
+    if (provider === 'openai') return {
+      url: 'https://api.openai.com/v1/chat/completions',
+      init: {
+        headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model, temperature: 0, response_format: { type: 'json_object' },
+          messages: [{ role: 'user', content: [...parts.map(p => p.kind === 'text' ? { type: 'text', text: p.text }
+            : p.kind === 'image' ? { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${p.data}` } }
+            : { type: 'file', file: { filename: 'keys.pdf', file_data: `data:application/pdf;base64,${p.data}` } }), { type: 'text', text: prompt }] }],
+        }),
+      },
     };
-  } else {
-    url = 'https://api.anthropic.com/v1/messages';
-    init = {
-      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model, max_tokens: 16000,
-        messages: [{ role: 'user', content: [...parts.map(p => p.kind === 'text' ? { type: 'text', text: p.text }
-          : { type: p.kind === 'pdf' ? 'document' : 'image', source: { type: 'base64', media_type: p.kind === 'pdf' ? 'application/pdf' : 'image/jpeg', data: p.data } }), { type: 'text', text: prompt }] }],
-      }),
+    return {
+      url: 'https://api.anthropic.com/v1/messages',
+      init: {
+        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model, max_tokens: 16000,
+          messages: [{ role: 'user', content: [...parts.map(p => p.kind === 'text' ? { type: 'text', text: p.text }
+            : { type: p.kind === 'pdf' ? 'document' : 'image', source: { type: 'base64', media_type: p.kind === 'pdf' ? 'application/pdf' : 'image/jpeg', data: p.data } }), { type: 'text', text: prompt }] }],
+        }),
+      },
     };
+  };
+  const post = (model: string) => { const r = build(model); return fetch(r.url, { method: 'POST', ...r.init }).catch(() => { throw new Error('No connection. The AI needs internet.'); }); };
+  let res = await post(getModel(provider));
+  if (res.status === 404 && provider === 'gemini') {
+    const alt = await pickGeminiModel(key);
+    if (alt) { setModel(provider, alt); res = await post(alt); }
   }
-  const res = await fetch(url, { method: 'POST', ...init }).catch(() => { throw new Error('No connection. The AI needs internet.'); });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw fail(res, body);
   const text = provider === 'gemini' ? body.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('')
@@ -110,6 +127,11 @@ async function askModel(parts: Part[], prompt: string): Promise<string> {
   if (stopped) throw new Error('Too much in one file. Split it into smaller files.');
   if (!text) throw new Error('The AI sent nothing back. It may have blocked the file. Try another.');
   return text;
+}
+
+/** Sends a tiny request so the owner can see at once whether the key and model work. */
+export async function testAi() {
+  parseJson(await askModel([], 'Reply with only this JSON: {"ok":true}'));
 }
 
 async function claude(parts: Part[], prompt: string) {
@@ -140,15 +162,26 @@ export async function readSheet(images: string[], total: number) {
  * small print readable.
  */
 export async function scanPages(maxPages = 24): Promise<string[]> {
-  if (Platform.OS === 'android') {
-    const ok = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
-    if (ok !== PermissionsAndroid.RESULTS.GRANTED) throw new Error('Camera permission is off. Allow it in the phone settings.');
-  }
+  if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error('Camera permission is off. Allow it in the phone settings.');
   const { scannedImages, status } = await DocumentScanner.scanDocument({ maxNumDocuments: maxPages, croppedImageQuality: 90, responseType: 'imageFilePath' as any });
   if (status !== 'success' || !scannedImages?.length) return [];
   const out: string[] = [];
   for (const p of scannedImages) out.push(await shrink(/^(file|content):/.test(p) ? p : `file://${p}`, undefined, undefined, 2200));
   return out;
+}
+
+/**
+ * The one way the app takes pictures. It tries the document scanner first. If that cannot start on this phone,
+ * it falls back to the ordinary camera so scanning never dead-ends. "fallback" is set when that happened.
+ */
+export async function capturePages(maxPages = 24): Promise<{ pages: string[]; fallback: boolean }> {
+  try {
+    return { pages: await scanPages(maxPages), fallback: false };
+  } catch (e) {
+    if (/permission/i.test((e as Error).message)) throw e;
+    const one = await getPhoto(true);
+    return { pages: one ? [one] : [], fallback: true };
+  }
 }
 
 const PAGES_NOTE = ' These are consecutive pages of one document. A key may continue from one page to the next, and one page may hold several keys, for different boards, schools, subjects or years. Read every key on every page.';
