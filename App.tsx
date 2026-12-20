@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, Chips, Icon, Input, T, Title, c, type IconName } from './src/ui';
+import { Card, Icon, Input, Logo, Select, T, Title, c, type IconName } from './src/ui';
 import { listAttempts, listExams, type Exam } from './src/db';
 import { PROVIDERS, getApiKey, getModel, getProvider, setApiKey, setModel, setProvider, type Provider } from './src/ai';
 import Keys from './src/screens/Keys';
@@ -46,13 +46,16 @@ function Settings() {
 
 function Results({ open }: { open: (exam: Exam, attemptId: number) => void }) {
   const [subject, setSubject] = useState('');
+  const [board, setBoard] = useState('');
   const all = listAttempts();
+  const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort();
   return (
     <>
       <Title>Results</Title>
-      <Chips all="All Subjects" values={all.map(a => a.subject)} value={subject} set={setSubject} />
+      <Select label="Board" value={board} options={uniq(all.map(a => a.board))} allLabel="All boards" onChange={setBoard} />
+      <Select label="Subject" value={subject} options={uniq(all.filter(a => !board || a.board === board).map(a => a.subject))} allLabel="All subjects" onChange={setSubject} />
       {!all.length && <T center color={c.dim}>No papers checked yet.</T>}
-      {all.filter(a => !subject || a.subject === subject).map(a => (
+      {all.filter(a => (!board || a.board === board) && (!subject || a.subject === subject)).map(a => (
         <Card key={a.attemptId} style={{ padding: 0, overflow: 'hidden' }}>
           <View style={{ backgroundColor: c.head, padding: 14, gap: 6 }}>
             {!!a.board && <View style={{ alignSelf: 'flex-end', borderWidth: 1, borderColor: c.mint, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 2 }}><T size={11} color={c.mint}>{a.board}</T></View>}
@@ -98,7 +101,7 @@ export default function App() {
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
         <StatusBar style="light" />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderBottomWidth: 1, borderColor: c.line }}>
-          <Icon name="check-decagram" size={26} color={c.purple} />
+          <Logo size={32} />
           <T bold size={18} style={{ flex: 1 }}>MCQ Grader</T>
           <Pressable accessibilityLabel="Home" onPress={() => tab({ name: 'home' })} style={{ backgroundColor: '#f1ebf8', borderRadius: 18, padding: 6 }}>
             <Icon name="home-outline" size={20} color={c.purpleDeep} />

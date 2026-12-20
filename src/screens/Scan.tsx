@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Image, Pressable, View } from 'react-native';
-import { Button, Card, Chips, Icon, T, Title, c } from '../ui';
+import { Button, Card, Icon, Select, T, Title, c } from '../ui';
 import { getKey, listExams, saveAttempt, type Exam } from '../db';
 import { getPhoto, readSheet } from '../ai';
 import { score } from '../score.ts';
@@ -8,6 +8,7 @@ import { score } from '../score.ts';
 export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: number) => void; addKeys: () => void }) {
   const [exam, setExam] = useState<Exam>();
   const [board, setBoard] = useState('');
+  const [subject, setSubject] = useState('');
   const [school, setSchool] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -41,21 +42,29 @@ export default function Scan({ done, addKeys }: { done: (exam: Exam, attemptId: 
     </Card>
   );
 
-  if (!exam) return (
-    <>
-      <Title>Which exam is this?</Title>
-      <Chips all="All Boards" values={exams.map(e => e.board)} value={board} set={setBoard} />
-      <Chips all="All Schools" values={exams.map(e => e.school)} value={school} set={setSchool} />
-      {exams.filter(e => (!board || e.board === board) && (!school || e.school === school)).map(e => (
-        <Pressable key={e.id} onPress={() => setExam(e)}>
-          <Card>
-            <T bold size={16}>{e.title}</T>
-            <T color={c.dim} size={12}>{[e.board, e.school, e.subject, e.year, `${e.total} questions`].filter(Boolean).join(' · ')}</T>
-          </Card>
-        </Pressable>
-      ))}
-    </>
-  );
+  if (!exam) {
+    const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort();
+    const byBoard = exams.filter(e => !board || e.board === board);
+    const bySubject = byBoard.filter(e => !subject || e.subject === subject);
+    const list = bySubject.filter(e => !school || e.school === school);
+    return (
+      <>
+        <Title>Which exam is this?</Title>
+        <Select label="Board" value={board} options={uniq(exams.map(e => e.board))} allLabel="All boards" onChange={v => { setBoard(v); setSubject(''); setSchool(''); }} />
+        <Select label="Subject" value={subject} options={uniq(byBoard.map(e => e.subject))} allLabel="All subjects" onChange={v => { setSubject(v); setSchool(''); }} />
+        {uniq(bySubject.map(e => e.school)).length > 0 && <Select label="School" value={school} options={uniq(bySubject.map(e => e.school))} allLabel="All schools" onChange={setSchool} />}
+        <T color={c.dim} size={12}>{`${list.length} ${list.length === 1 ? 'exam' : 'exams'}`}</T>
+        {list.map(e => (
+          <Pressable key={e.id} onPress={() => setExam(e)}>
+            <Card>
+              <T bold size={16}>{e.title}</T>
+              <T color={c.dim} size={12}>{[e.board, e.school, e.subject, e.year, `${e.total} questions`].filter(Boolean).join(' · ')}</T>
+            </Card>
+          </Pressable>
+        ))}
+      </>
+    );
+  }
 
   return (
     <>

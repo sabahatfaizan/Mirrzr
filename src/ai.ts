@@ -115,10 +115,15 @@ async function claude(parts: Part[], prompt: string) {
   try { return parseJson(text); } catch { throw new Error('The AI could not read that. Try a clearer file or photo.'); }
 }
 
-export async function readKeys(file: Part, board: string, school: string) {
-  const json = await claude([file],
-    'This file holds MCQ answer keys for Bangladesh NCTB Class 9-10 exams. It may contain several keys, for different boards, schools, subjects or years. Return ONLY JSON {"exams":[{"board":"","school":"","subject":"","year":"","title":"","key":{"1":"B"}}]} with one entry per separate key. Options ক/খ/গ/ঘ or 1/2/3/4 mean A/B/C/D. Leave a field as "" if the file does not say. Omit any question without a clear answer. Do not solve questions or guess.');
-  return toSets(json, board, school);
+const KEY_PROMPT = 'This holds MCQ answer keys for Bangladesh NCTB Class 9-10 exams. It may contain several keys, for different boards, schools, subjects or years. Return ONLY JSON {"exams":[{"board":"","school":"","subject":"","year":"","title":"","key":{"1":"B"}}]} with one entry per separate key. Options ক/খ/গ/ঘ or 1/2/3/4 mean A/B/C/D. Leave a field as "" if it does not say. Omit any question without a clear answer. Do not solve questions or guess.';
+
+export async function readKeys(file: Part, board: string, school: string, subject: string) {
+  return toSets(await claude([file], KEY_PROMPT), board, school, subject);
+}
+
+/** Answers pasted or typed as plain text, in any layout: "1-B 2-C", "১. ক", a table copied from a guide, and so on. */
+export async function readKeysText(text: string, board: string, school: string, subject: string) {
+  return toSets(await claude([{ kind: 'text', text: `Pasted content:\n${text.slice(0, 60000)}` }], KEY_PROMPT), board, school, subject);
 }
 
 export async function readSheet(images: string[], total: number) {

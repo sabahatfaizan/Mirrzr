@@ -9,7 +9,7 @@ export function parseJson(text: string): any {
 
 export type FoundSet = { board: string; school: string; subject: string; year: string; title: string; total: number; key: Key; missing: number[] };
 
-export function toSets(json: any, board = '', school = ''): FoundSet[] {
+export function toSets(json: any, board = '', school = '', subject = ''): FoundSet[] {
   const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '');
   return (Array.isArray(json?.exams) ? json.exams : []).map((e: any): FoundSet => {
     const key: Key = {};
@@ -21,7 +21,7 @@ export function toSets(json: any, board = '', school = ''): FoundSet[] {
     const missing = Array.from({ length: total }, (_, i) => i + 1).filter(q => !key[q]);
     return {
       board: text(e?.board) || board.trim(), school: text(e?.school) || school.trim(),
-      subject: text(e?.subject), year: text(e?.year), title: text(e?.title) || text(e?.subject) || 'Answer key',
+      subject: text(e?.subject) || subject.trim(), year: text(e?.year), title: text(e?.title) || text(e?.subject) || subject.trim() || 'Answer key',
       total, key, missing,
     };
   }).filter((s: FoundSet) => s.total > 0);

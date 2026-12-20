@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewProps } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle, type ViewProps } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
+import { OTHER } from './data';
 
 export const c = {
   bg: '#141414', bar: '#1a1a1a', card: '#1f1f1f', head: '#2a2a2a', line: '#333333', text: '#f1f1f1', dim: '#9a9a9a',
@@ -39,6 +40,52 @@ export function Chips({ all, values, value, set }: { all: string; values: string
     </View>
   );
 }
+export const Logo = ({ size = 34 }: { size?: number }) => <Image source={require('../assets/logo.png')} style={{ width: size, height: size, borderRadius: size * 0.22 }} accessibilityLabel="MCQ Grader" />;
+
+/** A dropdown. value '' means "all" (or nothing chosen). allowOther adds a typed entry; the typed text is passed to onChange. */
+export function Select({ label, value, options, onChange, allLabel, allowOther }: { label: string; value: string; options: string[]; onChange: (v: string) => void; allLabel?: string; allowOther?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [other, setOther] = useState('');
+  const custom = !!value && !options.includes(value);
+  const choose = (v: string) => { setOpen(false); setTyping(false); onChange(v); };
+  return (
+    <View style={{ gap: 4 }}>
+      <T size={12} color={c.dim}>{label}</T>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${value || allLabel || 'choose'}`}
+        style={[s.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+        <T color={value ? c.text : c.dim}>{value || allLabel || 'Choose'}</T>
+        <Icon name="chevron-down" size={20} color={c.dim} />
+      </Pressable>
+      {custom && <T size={11} color={c.dim}>Typed by you</T>}
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: '#000a', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
+          <Pressable style={{ backgroundColor: c.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '75%', paddingBottom: 12 }} onPress={() => {}}>
+            <T bold style={{ padding: 16 }}>{label}</T>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {allLabel !== undefined && <Row text={allLabel} on={!value} onPress={() => choose('')} />}
+              {options.map(o => <Row key={o} text={o} on={value === o} onPress={() => choose(o)} />)}
+              {allowOther && !typing && <Row text={OTHER} on={custom} onPress={() => { setOther(custom ? value : ''); setTyping(true); }} />}
+              {allowOther && typing && (
+                <View style={{ padding: 14, gap: 8 }}>
+                  <Input autoFocus placeholder="Type it here" value={other} onChangeText={setOther} />
+                  <Button title="Use this" disabled={!other.trim()} onPress={() => choose(other.trim())} />
+                </View>
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+const Row = ({ text, on, onPress }: { text: string; on: boolean; onPress: () => void }) => (
+  <Pressable onPress={onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: 1, borderColor: c.line }}>
+    <T color={on ? c.purple : c.text} bold={on}>{text}</T>
+    {on && <Icon name="check" size={20} color={c.purple} />}
+  </Pressable>
+);
+
 export const Title = ({ children }: { children: string }) => (
   <View style={{ alignItems: 'center', gap: 6, marginVertical: 6 }}>
     <T size={19} bold>{children}</T>
