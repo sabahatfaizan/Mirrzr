@@ -1,6 +1,6 @@
 # MCQ Grader
 
-1. Settings: paste your Anthropic API key (kept in encrypted storage on the phone).
+1. Settings: pick an AI provider and paste its key. Google Gemini has a free tier (key at aistudio.google.com/apikey, no card). OpenAI and Anthropic are paid per scan. Keys stay in encrypted storage on the phone.
 2. Answer Keys: upload a PDF, photo or text file of answers, tagged by board and school.
 3. Scan Answer Paper: pick the exam, photograph the sheet, get marks.
 

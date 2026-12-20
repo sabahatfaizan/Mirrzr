@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Chips, Icon, Input, T, Title, c, type IconName } from './src/ui';
 import { listAttempts, listExams, type Exam } from './src/db';
-import { getApiKey, setApiKey } from './src/ai';
+import { PROVIDERS, getApiKey, getModel, getProvider, setApiKey, setModel, setProvider, type Provider } from './src/ai';
 import Keys from './src/screens/Keys';
 import Scan from './src/screens/Scan';
 import Result from './src/screens/Result';
@@ -17,15 +17,28 @@ const tabs: [Extract<Route, { name: string }>['name'], string, IconName][] = [
 ];
 
 function Settings() {
-  const [key, setKey] = useState(getApiKey);
+  const [provider, setP] = useState<Provider>(getProvider);
+  const [key, setKey] = useState(() => getApiKey());
+  const [model, setM] = useState(() => getModel());
+  const pick = (p: Provider) => { setProvider(p); setP(p); setKey(getApiKey(p)); setM(getModel(p)); };
+  const info = PROVIDERS[provider];
   return (
     <>
       <Title>Settings</Title>
       <Card>
-        <T bold>AI connection</T>
-        <Input placeholder="Anthropic API key (sk-ant-…)" autoCapitalize="none" autoCorrect={false} secureTextEntry value={key}
-          onChangeText={v => { setKey(v); setApiKey(v); }} />
-        <T color={c.dim}>Saved on this phone only. Get a key at console.anthropic.com. Each scan uses a little of your API credit.</T>
+        <T bold>AI provider</T>
+        <View style={{ gap: 8 }}>
+          {(Object.keys(PROVIDERS) as Provider[]).map(p => (
+            <Pressable key={p} onPress={() => pick(p)} accessibilityRole="radio" accessibilityState={{ selected: p === provider }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: p === provider ? c.purple : c.line }}>
+              <Icon name={p === provider ? 'radiobox-marked' : 'radiobox-blank'} size={20} color={p === provider ? c.purple : c.dim} />
+              <T>{PROVIDERS[p].label}</T>
+            </Pressable>
+          ))}
+        </View>
+        <Input placeholder="API key" autoCapitalize="none" autoCorrect={false} secureTextEntry value={key} onChangeText={v => { setKey(v); setApiKey(provider, v); }} />
+        <Input placeholder="Model" autoCapitalize="none" autoCorrect={false} value={model} onChangeText={v => { setM(v); setModel(provider, v); }} />
+        <T color={c.dim}>{info.hint} Saved on this phone only.</T>
       </Card>
     </>
   );
@@ -104,7 +117,7 @@ export default function App() {
                   </Pressable>
                 ))}
               </View>
-              {!exams && <T center color={c.dim}>Start by adding your API key in Settings, then upload your answers.</T>}
+              {!exams && <T center color={c.dim}>Start by adding a free Gemini key in Settings, then upload your answers.</T>}
             </>
           )}
           {route.name === 'scan' && <Scan addKeys={() => tab({ name: 'keys' })} done={(exam, attemptId) => setStack([{ name: 'home' }, { name: 'result', exam, attemptId }])} />}
