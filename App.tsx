@@ -1,11 +1,10 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, BackHandler, Linking, ScrollView, View } from 'react-native';
+import { Animated, BackHandler, ScrollView, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, FadeIn, Icon, Logo, Press, Pulse, T, c, stagger, type IconName } from './src/ui';
-import { listAttempts, listExams, type Exam } from './src/db';
-import { getApiKey } from './src/ai';
-import UpdateCard from './src/UpdateCard';
+import { Button, FadeIn, Icon, Logo, Press, T, c, type IconName } from './src/ui';
+import { type Exam } from './src/db';
+import Home from './src/screens/Home';
 import Splash from './src/Splash';
 import Keys from './src/screens/Keys';
 import AddKeys from './src/screens/AddKeys';
@@ -15,7 +14,7 @@ import Results from './src/screens/Results';
 import Settings from './src/screens/Settings';
 
 type Tab = 'home' | 'scan' | 'results' | 'keys' | 'settings';
-type Route = { name: Tab | 'addkeys' } | { name: 'result'; exam: Exam; attemptId: number };
+type Route = { name: Tab | 'addkeys'; start?: 'scan' | 'paste' | 'file' } | { name: 'result'; exam: Exam; attemptId: number };
 
 const tabs: [Tab, string, IconName, IconName][] = [
   ['home', 'Home', 'home-variant-outline', 'home-variant'], ['scan', 'Scan', 'camera-outline', 'camera'], ['results', 'Results', 'clipboard-check-outline', 'clipboard-check'],
@@ -39,6 +38,15 @@ function TabItem({ label, icon, iconOn, on, onPress }: { label: string; icon: Ic
   );
 }
 
+// A round lilac button in the header, like the shortcuts at the top of Udvash.
+function RoundButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Press onPress={onPress} label={label} pressed={0.88} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#e6dbf6', alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={21} color={c.purpleDeep} />
+    </Press>
+  );
+}
+
 // A screen that fails shows what went wrong instead of closing the app.
 class Guard extends Component<{ children: ReactNode }, { error?: Error }> {
   state: { error?: Error } = {};
@@ -54,44 +62,6 @@ class Guard extends Component<{ children: ReactNode }, { error?: Error }> {
       </View>
     );
   }
-}
-
-function Home({ go, ready }: { go: (r: Route) => void; ready: boolean }) {
-  const exams = listExams().length;
-  const recent = listAttempts().slice(0, 3);
-  const hasKey = !!getApiKey();
-  return (
-    <>
-      <UpdateCard ready={ready} />
-      {!hasKey && (
-        <Card style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>Set up the AI (free)</T></View>
-          <T color={c.dim}>Get a free key, then paste it in Settings.</T>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Button ghost icon="open-in-new" title="Get key" onPress={() => Linking.openURL('https://aistudio.google.com/apikey')} /></View>
-            <View style={{ flex: 1 }}><Button icon="cog-outline" title="Settings" onPress={() => go({ name: 'settings' })} /></View>
-          </View>
-        </Card>
-      )}
-      <Press onPress={() => go({ name: exams ? 'scan' : 'addkeys' })} label={exams ? 'Scan your paper' : 'Add answers'} pressed={0.97}>
-        <Card style={{ alignItems: 'center', paddingVertical: 44, backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep }}>
-          <Pulse><Icon name={exams ? 'camera-outline' : 'key-plus'} size={60} color={c.purple} /></Pulse>
-          <T bold size={17}>{exams ? 'Scan your paper' : 'Add answers to start'}</T>
-        </Card>
-      </Press>
-      {recent.length > 0 && <T bold color={c.dim}>Recent</T>}
-      {recent.map((a, i) => (
-        <FadeIn key={a.attemptId} delay={150 + stagger(i)}>
-          <Press onPress={() => go({ name: 'result', exam: a, attemptId: a.attemptId })} pressed={0.98}>
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ flex: 1 }}><T bold>{a.title}</T><T size={12} color={c.dim}>{new Date(a.takenAt).toLocaleDateString('en-GB')}</T></View>
-              <T bold size={20} color={c.green}>{`${a.correct}/${a.total}`}</T>
-            </Card>
-          </Press>
-        </FadeIn>
-      ))}
-    </>
-  );
 }
 
 export default function App() {
@@ -121,7 +91,10 @@ export default function App() {
             <Press label="Back" onPress={back} hitSlop={10}><Icon name="arrow-left" size={24} /></Press>
           )}
           <Logo size={30} />
-          <T bold size={18}>MCQ Grader</T>
+          <T bold size={18} style={{ flex: 1 }}>MCQ Grader</T>
+          {route.name !== 'home' && <RoundButton icon="home-variant-outline" label="Home" onPress={() => tab('home')} />}
+          <RoundButton icon="history" label="Results" onPress={() => tab('results')} />
+          <RoundButton icon="cog-outline" label="Settings" onPress={() => tab('settings')} />
         </View>
         <ScrollView key={stack.length + route.name} contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
           <FadeIn y={10}><Guard>
@@ -130,7 +103,7 @@ export default function App() {
             {route.name === 'result' && <Result exam={route.exam} attemptId={route.attemptId} scanAgain={() => tab('scan')} />}
             {route.name === 'results' && <Results open={(exam, attemptId) => go({ name: 'result', exam, attemptId })} />}
             {route.name === 'keys' && <Keys add={() => go({ name: 'addkeys' })} />}
-            {route.name === 'addkeys' && <AddKeys done={() => setStack([{ name: 'home' }, { name: 'keys' }])} />}
+            {route.name === 'addkeys' && <AddKeys start={route.start} done={() => setStack([{ name: 'home' }, { name: 'keys' }])} />}
             {route.name === 'settings' && <Settings />}
           </Guard></FadeIn>
         </ScrollView>

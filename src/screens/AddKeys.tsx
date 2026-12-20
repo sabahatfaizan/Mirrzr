@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Image, View } from 'react-native';
 import { BigAction, Button, Card, FadeIn, Icon, Input, Press, Select, T, Title, c } from '../ui';
 import { saveSets } from '../db';
@@ -8,7 +8,7 @@ import type { FoundSet } from '../extract.ts';
 
 // Adding answers: three ways in (scan, paste, file), one result screen to confirm. Board, subject and school are
 // optional details that fill in only what the pages do not say themselves.
-export default function AddKeys({ done }: { done: () => void }) {
+export default function AddKeys({ done, start }: { done: () => void; start?: 'scan' | 'paste' | 'file' }) {
   const [mode, setMode] = useState<'paste' | null>(null);
   const [pasted, setPasted] = useState('');
   const [pages, setPages] = useState<string[]>([]);
@@ -51,6 +51,14 @@ export default function AddKeys({ done }: { done: () => void }) {
     const f = await pickKeyFile();
     return f ? readKeys(f.block, board, school, subject) : null;
   });
+
+  // Opened from a Home tile: go straight to that way of adding answers.
+  const began = useRef(false);
+  useEffect(() => {
+    if (began.current || !start) return;
+    began.current = true;
+    if (start === 'paste') setMode('paste'); else if (start === 'scan') void scan(); else void file();
+  }, []);
 
   return (
     <>
