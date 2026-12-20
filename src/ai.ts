@@ -3,7 +3,7 @@ import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as SecureStore from 'expo-secure-store';
-import DocumentScanner from 'react-native-document-scanner-plugin';
+import { Alert } from 'react-native';
 import { mergeSets, parseJson, toPicks, toSets } from './extract.ts';
 
 // Keys are typed in by the phone's owner and kept in encrypted storage. They are never in the code or the APK.
@@ -156,32 +156,21 @@ export async function readSheet(images: string[], total: number) {
   return toPicks(json, total);
 }
 
-/**
- * CamScanner-style scanning: the phone's document scanner finds the page edges, crops and straightens each page,
- * lets you retake or add pages, and can import from the gallery. Returns the pages as base64 JPEGs, sized to keep
- * small print readable.
- */
-export async function scanPages(maxPages = 24): Promise<string[]> {
-  if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error('Camera permission is off. Allow it in the phone settings.');
-  const { scannedImages, status } = await DocumentScanner.scanDocument({ maxNumDocuments: maxPages, croppedImageQuality: 90, responseType: 'imageFilePath' as any });
-  if (status !== 'success' || !scannedImages?.length) return [];
-  const out: string[] = [];
-  for (const p of scannedImages) out.push(await shrink(/^(file|content):/.test(p) ? p : `file://${p}`, undefined, undefined, 2200));
-  return out;
-}
+const askMore = (n: number) =>
+  new Promise<boolean>(resolve =>
+    Alert.alert('Page added', `${n} page${n > 1 ? 's' : ''} so far. Add another page?`,
+      [{ text: 'Done', onPress: () => resolve(false) }, { text: 'Add page', onPress: () => resolve(true) }], { cancelable: false }));
 
-/**
- * The one way the app takes pictures. It tries the document scanner first. If that cannot start on this phone,
- * it falls back to the ordinary camera so scanning never dead-ends. "fallback" is set when that happened.
- */
+/** The one way the app takes pictures: the ordinary camera, one photo per page, asking after each if there is another page. */
 export async function capturePages(maxPages = 24): Promise<{ pages: string[]; fallback: boolean }> {
-  try {
-    return { pages: await scanPages(maxPages), fallback: false };
-  } catch (e) {
-    if (/permission/i.test((e as Error).message)) throw e;
+  const pages: string[] = [];
+  while (pages.length < maxPages) {
     const one = await getPhoto(true);
-    return { pages: one ? [one] : [], fallback: true };
+    if (!one) break;
+    pages.push(one);
+    if (pages.length >= maxPages || !(await askMore(pages.length))) break;
   }
+  return { pages, fallback: false };
 }
 
 const PAGES_NOTE = ' These are consecutive pages of one document. A key may continue from one page to the next, and one page may hold several keys, for different boards, schools, subjects or years. Read every key on every page.';
