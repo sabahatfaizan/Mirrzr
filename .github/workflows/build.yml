@@ -37,7 +37,16 @@ jobs:
           cp keystore/debug.keystore android/app/debug.keystore
           sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
           grep -n "versionCode\|versionName" android/app/build.gradle
-      - run: cd android && ./gradlew assembleRelease
+      - name: Build the APK
+        shell: bash
+        run: cd android && ./gradlew assembleRelease --console=plain 2>&1 | tee ../gradle.log
+      - name: Say why the build failed (as a comment on the commit)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo 'Build failed. Gradle said:'; echo '```'; grep -n -E "^e: |error:|FAILURE|What went wrong|Caused by|Could not|FAILED" gradle.log | head -40; echo '...'; tail -30 gradle.log; echo '```'; } > fail.md
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -f body="$(head -c 60000 fail.md)" >/dev/null
       - uses: actions/upload-artifact@v4
         with:
           name: MCQ-Grader-apk
