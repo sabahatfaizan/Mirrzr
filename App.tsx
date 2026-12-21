@@ -7,6 +7,10 @@ import { type Exam } from './src/db';
 import Home from './src/screens/Home';
 import Splash from './src/Splash';
 import Keys from './src/screens/Keys';
+import Papers from './src/screens/Papers';
+import Level from './src/screens/Level';
+import { getLevel, refreshLibrary, setLevel } from './src/libraryStore';
+import type { Level as LevelId, Paper } from './src/library.ts';
 import AddKeys from './src/screens/AddKeys';
 import Scan from './src/screens/Scan';
 import Result from './src/screens/Result';
@@ -14,11 +18,11 @@ import Results from './src/screens/Results';
 import Settings from './src/screens/Settings';
 
 type Tab = 'home' | 'scan' | 'results' | 'keys' | 'settings';
-type Route = { name: Tab | 'addkeys'; start?: 'scan' | 'paste' | 'file' } | { name: 'result'; exam: Exam; attemptId: number };
+type Route = { name: Tab | 'addkeys' | 'mykeys'; start?: 'scan' | 'paste' | 'file'; paper?: Paper } | { name: 'result'; exam: Exam; attemptId: number };
 
 const tabs: [Tab, string, IconName, IconName][] = [
   ['home', 'Home', 'home-variant-outline', 'home-variant'], ['scan', 'Scan', 'camera-outline', 'camera'], ['results', 'Results', 'clipboard-check-outline', 'clipboard-check'],
-  ['keys', 'Keys', 'key-outline', 'key'], ['settings', 'Settings', 'cog-outline', 'cog'],
+  ['keys', 'Papers', 'file-document-outline', 'file-document'], ['settings', 'Settings', 'cog-outline', 'cog'],
 ];
 
 // A tab icon: the purple pill grows out of the middle and the icon pops when the tab is chosen.
@@ -67,11 +71,15 @@ class Guard extends Component<{ children: ReactNode }, { error?: Error }> {
 export default function App() {
   const [splash, setSplash] = useState(true);
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
+  const [level, setLevelState] = useState<LevelId | ''>(getLevel);
   const route = stack[stack.length - 1];
   const go = (r: Route) => setStack(s => [...s, r]);
   const back = () => setStack(s => (s.length > 1 ? s.slice(0, -1) : s));
   const tab = (name: Tab) => setStack(name === 'home' ? [{ name }] : [{ name: 'home' }, { name }]);
-  const active: Tab = route.name === 'addkeys' ? 'keys' : route.name === 'result' ? 'results' : route.name;
+  const active: Tab = route.name === 'addkeys' || route.name === 'mykeys' ? 'settings' : route.name === 'result' ? 'results' : route.name;
+
+  // Fetch the newest paper library in the background. If there is no internet the saved copy is used.
+  useEffect(() => { refreshLibrary().catch(() => {}); }, []);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -96,20 +104,23 @@ export default function App() {
           <RoundButton icon="history" label="Results" onPress={() => tab('results')} />
           <RoundButton icon="cog-outline" label="Settings" onPress={() => tab('settings')} />
         </View>
-        <ScrollView key={stack.length + route.name} contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
-          <FadeIn y={10}><Guard>
+        <ScrollView key={level ? stack.length + route.name : 'level'} contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
+          {!level ? <Level onPick={l => { setLevel(l); setLevelState(l); }} /> : <FadeIn y={10}><Guard>
             {route.name === 'home' && <Home go={go} ready={!splash} />}
-            {route.name === 'scan' && <Scan addKeys={() => go({ name: 'addkeys' })} done={(exam, attemptId) => setStack([{ name: 'home' }, { name: 'result', exam, attemptId }])} />}
+            {route.name === 'scan' && <Scan paper={route.paper} done={(exam, attemptId) => setStack([{ name: 'home' }, { name: 'result', exam, attemptId }])} />}
             {route.name === 'result' && <Result exam={route.exam} attemptId={route.attemptId} scanAgain={() => tab('scan')} />}
             {route.name === 'results' && <Results open={(exam, attemptId) => go({ name: 'result', exam, attemptId })} />}
-            {route.name === 'keys' && <Keys add={() => go({ name: 'addkeys' })} />}
-            {route.name === 'addkeys' && <AddKeys start={route.start} done={() => setStack([{ name: 'home' }, { name: 'keys' }])} />}
+            {route.name === 'keys' && <Papers pick={paper => go({ name: 'scan', paper })} />}
+            {route.name === 'mykeys' && <Keys add={() => go({ name: 'addkeys' })} />}
+            {route.name === 'addkeys' && <AddKeys start={route.start} done={() => setStack([{ name: 'home' }, { name: 'mykeys' }])} />}
             {route.name === 'settings' && <Settings />}
-          </Guard></FadeIn>
+          </Guard></FadeIn>}
         </ScrollView>
-        <View style={{ flexDirection: 'row', backgroundColor: c.bar, paddingVertical: 8 }}>
-          {tabs.map(([name, label, icon, iconOn]) => <TabItem key={name} label={label} icon={icon} iconOn={iconOn} on={active === name} onPress={() => tab(name)} />)}
-        </View>
+        {!!level && (
+          <View style={{ flexDirection: 'row', backgroundColor: c.bar, paddingVertical: 8 }}>
+            {tabs.map(([name, label, icon, iconOn]) => <TabItem key={name} label={label} icon={icon} iconOn={iconOn} on={active === name} onPress={() => tab(name)} />)}
+          </View>
+        )}
         {splash && <Splash onDone={() => setSplash(false)} />}
       </SafeAreaView>
     </SafeAreaProvider>

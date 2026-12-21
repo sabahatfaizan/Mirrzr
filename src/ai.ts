@@ -6,7 +6,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as SecureStore from 'expo-secure-store';
 import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from '@preeternal/react-native-document-scanner-plugin';
 import { Alert } from 'react-native';
-import { mergeSets, parseJson, toPicks, toSets } from './extract.ts';
+import { mergeReadings, mergeSets, parseJson, toPicks, toSets } from './extract.ts';
+import { toHeading, type Heading } from './library.ts';
 
 // Keys are typed in by the phone's owner and kept in encrypted storage. They are never in the code or the APK.
 export type Provider = 'gemini' | 'groq' | 'openai' | 'anthropic';
@@ -228,27 +229,61 @@ export async function readKeysText(text: string, board: string, school: string, 
   return toSets(await claude([{ kind: 'text', text: `Pasted content:\n${text.slice(0, 60000)}` }], KEY_PROMPT), board, school, subject);
 }
 
-export async function readSheet(images: string[], total: number) {
-  const prompt = `You are reading a student's completed Bangladesh SSC MCQ question paper / answer sheet from photo(s). The uploaded page may look like a photographed printed exam paper rather than a separate OMR form. It may have a board/year heading, several narrow columns of numbered questions, four printed options per question labelled ক/খ/গ/ঘ (or A/B/C/D), handwritten ticks, slashes, circles, underlines or check marks beside the student's selected options, and a printed bubble/answer grid at the bottom.
+const sheetPrompt = (total: number, paper: string) => `You are reading a student's completed Bangladesh SSC/HSC MCQ question paper / answer sheet from photo(s). The uploaded page may look like a photographed printed exam paper rather than a separate OMR form. It may have a board/year heading, several narrow columns of numbered questions, four printed options per question labelled ক/খ/গ/ঘ (or A/B/C/D), handwritten ticks, slashes, circles, underlines or check marks beside the student's selected options, and a printed bubble/answer grid at the bottom.${paper ? ` The paper is: ${paper}.` : ''}
 
 TASK: extract the student's own marked choices by question number. Do NOT read an answer key and do NOT solve the MCQs.
 
 How to read:
-- Read all question columns from top to bottom, preserving each printed question number. Do not assume visual reading order across the whole page if it is columnar; finish one column before the next.
+- Use the question number PRINTED next to each question. Never count questions by position, and never carry the numbering from one column into the next by counting. Read all question columns from top to bottom, finishing one column before the next, and keep every mark with the question number it sits under.
 - For each question, inspect the four printed options and identify the option with a clear handwritten selection mark (typically a pencil/pen tick, check, slash, or circle next to/around the option). Printed option circles, Bengali option labels, decorative marks, and ordinary print are not student selections.
 - The page may also contain a printed answer-bubble table at the bottom. Treat it as student answers ONLY if there are clear handwritten filled/marked bubbles in its cells. Do not interpret the preprinted circles or table grid itself as selections. If the bubble table and option-side marks conflict, report the question as unclear rather than choosing one.
 - The handwritten marks may be faint, slanted, or partly overlap the printed text. Use the position of the mark relative to the option, not the apparent correctness of the option.
 - Ignore board headings, subject details, instructions, page numbers, and any printed answer/explanation text.
-- The exam has questions 1 to ${total} (the caller supplies this number). Include every question number from 1 through that total.
+- The exam has exactly ${total} questions, numbered 1 to ${total}. Include every question number from 1 through ${total}. If several photos are given, they are the pages of one paper, in order.
 - If exactly one option is clearly selected, return it as A/B/C/D. Map ক=A, খ=B, গ=C, ঘ=D. If no option is selected, return null but do NOT add it to unclear. If multiple options appear selected, or the mark cannot confidently be assigned, return null and include that question number in unclear.
 - Never guess, never use subject knowledge to infer the answer, and never silently shift a mark to an adjacent question.
 
 Return ONLY valid JSON in this exact shape:
-{"answers":{"1":"B","2":null,"3":"D"},"unclear":[2]}`.replace('${total}', String(total));
-  // A single photographed paper is sent whole plus its three enlarged column strips, so faint pencil ticks can be seen.
-  const cols = images.length === 1 ? await strips(images[0], 'cols') : [];
-  const json = await claude([...images, ...cols].map(image), prompt + (cols.length ? STRIPS_NOTE('cols') : ''));
-  return toPicks(json, total);
+{"answers":{"1":"B","2":null,"3":"D"},"unclear":[2]}`;
+
+const GROUPS_NOTE = ' The images are in order. Each page image is immediately followed by three ENLARGED, OVERLAPPING vertical strips (left, middle, right) of that same page, for seeing faint pencil marks clearly. Use the full page to see the layout and the printed question numbers, and the strips to see the marks. Because the strips overlap, report each question only once.';
+
+/**
+ * Reads the student's ticks twice, in two different ways: once from the pages as photographed, once with enlarged strips
+ * of every page beside them. An answer is trusted only when both readings agree. Anything they disagree on is left empty
+ * and marked for the student to confirm, so a misread mark is flagged instead of being scored.
+ */
+export async function readSheet(images: string[], total: number, paper = '') {
+  const prompt = sheetPrompt(total, paper);
+  const first = toPicks(await claude(images.map(image), prompt), total);
+  try {
+    const parts: Part[] = [];
+    for (const img of images) {
+      parts.push(image(img));
+      parts.push(...(await strips(img, 'cols')).map(image));
+    }
+    if (parts.length === images.length) throw new Error('The enlarged pieces could not be made.');
+    const second = toPicks(await claude(parts, prompt + GROUPS_NOTE), total);
+    return { ...mergeReadings(first, second, total), checked: true, note: '' };
+  } catch (e) {
+    return { ...first, agreed: 0, checked: false, note: `The second check did not work (${(e as Error).message}) so this was read once. Check every answer.` };
+  }
+}
+
+/** Reads the top of the first page: a paper code if one is printed, plus board, school, subject and year, for finding the paper in the library. */
+export async function identifyPaper(page: string, known: { boards: string[]; subjects: string[] }): Promise<Heading> {
+  const choose = (xs: string[]) => (xs.length ? ` Choose from this list when one fits: ${JSON.stringify(xs)}.` : '');
+  const prompt = `This is the first page of a Bangladesh SSC or HSC MCQ question paper (a board paper, a school test or a model test). Read only what is printed in its heading. Do not solve or read any questions.
+
+Return ONLY valid JSON: {"code":"","level":"","board":"","school":"","subject":"","year":""}
+- code: a short paper code printed on the page, for example next to "Code", "Paper code" or "কোড", copied exactly as printed. "" if none is printed.
+- level: "SSC" or "HSC" if the page says so, otherwise "".
+- board: the exam board in English, such as "Dhaka Board". "" if no board is printed.${choose(known.boards)}
+- school: the school or college name if printed, otherwise "".
+- subject: the subject in English.${choose(known.subjects)}
+- year: the four-digit exam year, otherwise "".
+Never guess. Use "" for anything you cannot read clearly.`;
+  return toHeading(await claude([image(page)], prompt));
 }
 
 const askMore = (n: number) =>

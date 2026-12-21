@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
     branches: [main]
+    # Paper library and notes changes need no new APK: phones download library/library.json by themselves.
+    paths-ignore: ['library/**', '**/*.md']
   workflow_dispatch:
 permissions:
   contents: write

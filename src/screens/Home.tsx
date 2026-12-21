@@ -1,37 +1,37 @@
 import { useRef, useState, useEffect } from 'react';
 import { Alert, Animated, Linking, View } from 'react-native';
 import { Button, Card, FadeIn, Icon, Press, T, c, stagger, type IconName } from '../ui';
-import { listAttempts, listExams, type Exam } from '../db';
+import { listAttempts, type Exam } from '../db';
+import { getLevel, isCreator } from '../libraryStore';
 import { PROVIDERS, getApiKey, getProvider, testAi } from '../ai';
 import UpdateCard from '../UpdateCard';
 import UpdateSheet from '../UpdateSheet';
 import { checkUpdate, currentBuild, type Update } from '../update';
 
-type Go = (r: { name: 'scan' | 'results' | 'keys' | 'settings' } | { name: 'addkeys'; start?: 'scan' | 'paste' | 'file' } | { name: 'result'; exam: Exam; attemptId: number }) => void;
+type Go = (r: { name: 'scan' | 'results' | 'keys' | 'settings' | 'mykeys' } | { name: 'addkeys'; start?: 'scan' | 'paste' | 'file' } | { name: 'result'; exam: Exam; attemptId: number }) => void;
 type TileSpec = { label: string; icon: IconName; color: string; onPress: () => void; sub?: string };
 
-const SEGMENTS: { id: 'grade' | 'answers' | 'more'; label: string; icon: IconName; color: string }[] = [
-  { id: 'grade', label: 'Grade', icon: 'check-decagram', color: '#ffffff' },
-  { id: 'answers', label: 'Answers', icon: 'key-variant', color: c.mint },
-  { id: 'more', label: 'More', icon: 'tune-variant', color: c.orange },
-];
+type Seg = { id: 'grade' | 'creator' | 'more'; label: string; icon: IconName; color: string };
+const GRADE: Seg = { id: 'grade', label: 'Grade', icon: 'check-decagram', color: '#ffffff' };
+const CREATOR: Seg = { id: 'creator', label: 'Creator', icon: 'key-variant', color: c.mint };
+const MORE: Seg = { id: 'more', label: 'More', icon: 'tune-variant', color: c.orange };
 
 // The strip under the header: a purple pill slides under the chosen word, with a small pointer into the tiles below.
-function Strip({ value, onChange }: { value: number; onChange: (i: number) => void }) {
+function Strip({ segments, value, onChange }: { segments: Seg[]; value: number; onChange: (i: number) => void }) {
   const [w, setW] = useState(0);
   const x = useRef(new Animated.Value(value)).current;
   useEffect(() => { Animated.spring(x, { toValue: value, useNativeDriver: true, speed: 14, bounciness: 8 }).start(); }, [value]);
-  const seg = (w - 8) / SEGMENTS.length;
+  const seg = (w - 8) / segments.length;
   return (
     <View style={{ marginBottom: 8 }} onLayout={e => setW(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', padding: 4, borderRadius: 16, backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep }}>
         {w > 0 && (
-          <Animated.View style={{ position: 'absolute', left: 4, top: 4, bottom: 4, width: seg, transform: [{ translateX: x.interpolate({ inputRange: [0, 1, 2], outputRange: [0, seg, seg * 2] }) }] }}>
+          <Animated.View style={{ position: 'absolute', left: 4, top: 4, bottom: 4, width: seg, transform: [{ translateX: x.interpolate({ inputRange: [0, 1, 2], outputRange: [0, seg, seg * 2], extrapolate: 'clamp' }) }] }}>
             <View style={{ flex: 1, borderRadius: 12, backgroundColor: '#6d44a3' }} />
             <View style={{ position: 'absolute', alignSelf: 'center', bottom: -13, width: 14, height: 14, backgroundColor: '#6d44a3', transform: [{ rotate: '45deg' }], borderRadius: 2 }} />
           </Animated.View>
         )}
-        {SEGMENTS.map((s, i) => (
+        {segments.map((s, i) => (
           <Press key={s.id} onPress={() => onChange(i)} label={s.label} pressed={0.97} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 }}>
             <Icon name={s.icon} size={20} color={s.color} />
             <T bold={value === i} color={value === i ? '#fff' : c.dim}>{s.label}</T>
@@ -62,7 +62,8 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
   const [testing, setTesting] = useState(false);
   const [found, setFound] = useState<Update | null>(null);
   const [showUpdate, setShowUpdate] = useState(false);
-  const exams = listExams().length;
+  const creator = isCreator();
+  const level = getLevel();
   const latest = listAttempts()[0];
   const hasKey = !!getApiKey();
 
@@ -80,21 +81,22 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
     } catch (e) { Alert.alert('Could not check', (e as Error).message); }
   };
 
+  const segments = creator ? [GRADE, CREATOR, MORE] : [GRADE, MORE];
   const tiles: TileSpec[][] = [
     [
-      { label: 'Scan Paper', icon: 'camera-outline', color: c.orange, onPress: () => go(exams ? { name: 'scan' } : { name: 'addkeys' }) },
+      { label: 'Scan Paper', icon: 'camera-outline', color: c.orange, onPress: () => go({ name: 'scan' }) },
       { label: 'Results', icon: 'clipboard-check-outline', color: c.mint, onPress: () => go({ name: 'results' }) },
       { label: 'Latest Result', icon: 'history', color: c.yellow, sub: latest ? `${latest.correct}/${latest.total}` : undefined, onPress: () => go(latest ? { name: 'result', exam: latest, attemptId: latest.attemptId } : { name: 'results' }) },
-      { label: 'Answer Keys', icon: 'key-outline', color: c.purple, onPress: () => go({ name: 'keys' }) },
+      { label: 'Papers', icon: 'file-document-outline', color: c.purple, sub: level, onPress: () => go({ name: 'keys' }) },
     ],
-    [
+    ...(creator ? [[
       { label: 'Scan Answers', icon: 'camera-plus-outline', color: c.red, onPress: () => go({ name: 'addkeys', start: 'scan' }) },
       { label: 'Paste Answers', icon: 'clipboard-text-outline', color: c.cyan, onPress: () => go({ name: 'addkeys', start: 'paste' }) },
       { label: 'Import File', icon: 'file-upload-outline', color: c.blue, onPress: () => go({ name: 'addkeys', start: 'file' }) },
-      { label: 'Answer Keys', icon: 'key-outline', color: c.purple, onPress: () => go({ name: 'keys' }) },
+      { label: 'My Keys', icon: 'key-outline', color: c.purple, onPress: () => go({ name: 'mykeys' }) },
       { label: 'Back up', icon: 'cloud-upload-outline', color: c.mint, onPress: () => go({ name: 'settings' }) },
       { label: 'Restore', icon: 'backup-restore', color: c.orange, onPress: () => go({ name: 'settings' }) },
-    ],
+    ]] : []),
     [
       { label: 'AI Key', icon: 'creation', color: c.purple, onPress: () => go({ name: 'settings' }) },
       { label: testing ? 'Testing…' : 'Test AI', icon: 'flash-outline', color: c.yellow, onPress: test },
@@ -116,9 +118,9 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
           </View>
         </Card>
       )}
-      <Strip value={seg} onChange={setSeg} />
+      <Strip segments={segments} value={seg} onChange={setSeg} />
       <View key={seg} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-        {tiles[seg].map((t, i) => <Tile key={t.label} {...t} delay={stagger(i) * 0.8} />)}
+        {tiles[Math.min(seg, tiles.length - 1)].map((t, i) => <Tile key={t.label} {...t} delay={stagger(i) * 0.8} />)}
       </View>
       {found && <UpdateSheet update={found} visible={showUpdate} onClose={() => setShowUpdate(false)} />}
     </>

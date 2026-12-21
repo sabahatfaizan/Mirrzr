@@ -1,0 +1,15 @@
+name: Check paper library
+on:
+  push:
+    paths: ['library/**', 'src/library.ts', 'test/**']
+  pull_request:
+    paths: ['library/**', 'src/library.ts', 'test/**']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # The tests include one that reads library/library.json and lists every mistake in it.
+      - run: npm test

@@ -1,21 +1,34 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { Button, Card, FadeIn, Icon, Press, Select, T, Title, c, stagger } from '../ui';
-import { deleteExam, listExams } from '../db';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { deleteExam, exportAsLibrary, listExams } from '../db';
 
 export default function Keys({ add }: { add: () => void }) {
   const [board, setBoard] = useState('');
   const [subject, setSubject] = useState('');
   const [, refresh] = useState(0);
-  const exams = listExams();
+  const exams = listExams().filter(e => !e.code);
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort();
   const shown = exams.filter(e => (!board || e.board === board) && (!subject || e.subject === subject));
   const groups = uniq(shown.map(e => e.board || 'No board'));
 
+  const exportPapers = async () => {
+    try {
+      const f = new File(Paths.cache, 'library-entries.json');
+      if (!f.exists) f.create();
+      f.write(JSON.stringify(exportAsLibrary(), null, 1));
+      await Sharing.shareAsync(f.uri, { mimeType: 'application/json', dialogTitle: 'Library entries' });
+    } catch (e) { Alert.alert('Could not export', (e as Error).message); }
+  };
+
   return (
     <>
-      <Title>Answer keys</Title>
+      <Title>My keys</Title>
       <Button icon="plus" title="Add answers" onPress={add} />
+      {exams.length > 0 && <Button ghost icon="export-variant" title="Export as library entries" onPress={exportPapers} />}
+      <T color={c.dim} size={12}>Keys scanned on this phone. Export them, check the codes and levels, and paste them into library/library.json so every student gets them.</T>
       {!exams.length && (
         <FadeIn><Card style={{ alignItems: 'center', gap: 10, padding: 24 }}>
           <Icon name="key-outline" size={40} color={c.dim} />

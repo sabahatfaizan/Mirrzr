@@ -1,7 +1,7 @@
 // Turns the AI's replies into data we can trust. No app imports, so it is unit tested.
 import type { Key, Letter, Picks } from './score.ts';
 
-const normaliseLetter = (v: unknown): Letter | undefined => {
+export const normaliseLetter = (v: unknown): Letter | undefined => {
   if (typeof v !== 'string' && typeof v !== 'number') return undefined;
   const s = String(v).trim().toUpperCase();
   const map: Record<string, Letter> = {
@@ -48,6 +48,27 @@ export function toPicks(json: any, total: number) {
     if (flagged) unclear.push(q);
   }
   return { picks, unclear };
+}
+
+export type Reading = { picks: Picks; unclear: number[] };
+
+/**
+ * Joins two independent readings of the same sheet. An answer is kept only when both readings give the same answer
+ * (or both see the question left blank). Anything else is left empty and marked "unclear", so the student confirms it
+ * instead of a wrong guess being scored.
+ */
+export function mergeReadings(a: Reading, b: Reading, total: number) {
+  const picks: Picks = {};
+  const unclear: number[] = [];
+  let agreed = 0;
+  for (let q = 1; q <= total; q++) {
+    const x = a.picks[q] ?? null;
+    const y = b.picks[q] ?? null;
+    const doubt = a.unclear.includes(q) || b.unclear.includes(q);
+    if (x === y && !doubt) { picks[q] = x; agreed++; }
+    else { picks[q] = null; unclear.push(q); }
+  }
+  return { picks, unclear, agreed };
 }
 
 const identity = (s: FoundSet) => [s.board, s.school, s.subject, s.year, s.title].map(x => x.toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
