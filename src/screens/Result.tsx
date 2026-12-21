@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, View } from 'react-native';
 import { Button, Card, FadeIn, Icon, Press, T, c, stagger, useCount, type IconName } from '../ui';
 import { getAttempt, getKey, type Exam } from '../db';
 import { score, status, type Status } from '../score.ts';
@@ -12,6 +12,8 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
   const { picks, unclear, takenAt } = getAttempt(attemptId);
   const r = score(key, picks, exam.total);
   const shown = useCount(r.correct);
+  const bar = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(bar, { toValue: 1, duration: 850, useNativeDriver: false }).start(); }, []);
   const questions = Array.from({ length: exam.total }, (_, i) => i + 1).filter(q => !filter.length || filter.includes(status(picks[q], key[q])));
   const tiles: [IconName, string, string, string][] = [
     ['check-circle', 'Correct', two(r.correct), c.green], ['close-circle', 'Incorrect', two(r.incorrect), c.red],
@@ -22,9 +24,16 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
     <>
       <T bold center size={20}>{exam.title}</T>
       <T bold center size={13}>{[exam.board, exam.school, exam.year].filter(Boolean).join(' - ')}</T>
-      <Card style={{ alignItems: 'center', paddingVertical: 20 }}>
-        <T bold size={30} color={c.green}>{`${shown}/${exam.total}`}</T>
-        <T size={11} color={c.dim}>SCORE</T>
+      <Card style={{ alignItems: 'center', paddingVertical: 22, borderWidth: 2, borderColor: c.lime }}>
+        <View style={{ minWidth: 156, minHeight: 116, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: c.lime, backgroundColor: c.limeSoft, alignItems: 'center', justifyContent: 'center', padding: 12, transform: [{ rotate: '-2deg' }] }}>
+          <T bold size={38} color={c.lime}>{`${shown}/${exam.total}`}</T>
+          <T size={11} bold color={c.lime}>SCORE</T>
+        </View>
+        <View style={{ height: 12, flexDirection: 'row', alignSelf: 'stretch', borderRadius: 7, overflow: 'hidden', backgroundColor: c.head, marginTop: 18 }}>
+          <Animated.View style={{ width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${r.correct / exam.total * 100}%`] }), backgroundColor: c.lime }} />
+          <Animated.View style={{ width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${r.incorrect / exam.total * 100}%`] }), backgroundColor: c.coral }} />
+          <Animated.View style={{ width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', `${r.skipped / exam.total * 100}%`] }), backgroundColor: c.aqua }} />
+        </View>
         <View style={{ height: 1, alignSelf: 'stretch', backgroundColor: c.line, marginVertical: 10 }} />
         <T size={13} color={c.dim}>{`Checked on ${new Date(takenAt).toLocaleDateString('en-GB')}`}</T>
       </Card>
@@ -64,8 +73,8 @@ export default function Result({ exam, attemptId, scanAgain }: { exam: Exam; att
             {(['A', 'B', 'C', 'D'] as const).map((l, i) => (
               <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.line }}>
                 <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center',
-                  borderColor: picks[q] === l ? 'transparent' : c.text, backgroundColor: picks[q] !== l ? 'transparent' : l === key[q] ? '#777' : c.red }}>
-                  <T size={13}>{l}</T>
+                  borderColor: picks[q] === l ? 'transparent' : c.text, backgroundColor: picks[q] !== l ? 'transparent' : l === key[q] ? c.lime : c.coral }}>
+                  <T size={13} color={picks[q] === l ? '#0B1020' : c.text}>{l}</T>
                 </View>
                 {key[q] === l && <Icon name="check-bold" size={18} color={c.green} />}
               </View>
