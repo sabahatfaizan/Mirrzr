@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { Button, Card, FadeIn, Icon, Logo, Press, T, c } from '../ui';
+import { Button, Card, FadeIn, Icon, Logo, Press, T, c, type IconName } from '../ui';
 import { listAttempts, type Exam } from '../db';
 import { getLevel, isCreator } from '../libraryStore';
 import UpdateCard from '../UpdateCard';
@@ -9,12 +9,12 @@ import { checkUpdate, currentBuild, type Update } from '../update';
 
 type Go = (r: { name: 'scan' | 'results' | 'keys' | 'settings' | 'mykeys' } | { name: 'addkeys'; start?: 'scan' | 'paste' | 'file' } | { name: 'result'; exam: Exam; attemptId: number }) => void;
 
-function Tile({ icon, title, detail, onPress, tint = c.aqua, delay = 0 }: { icon: string; title: string; detail: string; onPress: () => void; tint?: string; delay?: number }) {
+function Tile({ icon, title, detail, onPress, tint = c.aqua, delay = 0 }: { icon: IconName; title: string; detail: string; onPress: () => void; tint?: string; delay?: number }) {
   return (
     <FadeIn delay={delay} y={10} style={{ width: '48.5%' }}>
       <Press onPress={onPress} label={title} pressed={0.96} style={{ minHeight: 116, padding: 14, borderRadius: 20, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, justifyContent: 'space-between', elevation: 4 }}>
         <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: tint + '24', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={icon as any} size={24} color={tint} />
+          <Icon name={icon} size={24} color={tint} />
         </View>
         <View style={{ gap: 3 }}>
           <T bold size={15}>{title}</T>
@@ -72,7 +72,7 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
         <Tile icon="clipboard-check-outline" title="Results" detail={latest ? `Latest: ${latest.correct}/${latest.total}` : 'Your past scores'} onPress={() => go({ name: 'results' })} tint={c.aqua} delay={130} />
         <Tile icon="file-document-outline" title="Papers" detail="Find an answer key" onPress={() => go({ name: 'keys' })} tint={c.orange} delay={180} />
-        <Tile icon="settings-outline" title="Settings" detail="Level and app updates" onPress={() => go({ name: 'settings' })} tint={c.lime} delay={230} />
+        <Tile icon="cog-outline" title="Settings" detail="Level and app updates" onPress={() => go({ name: 'settings' })} tint={c.lime} delay={230} />
         {creator && <Tile icon="key-outline" title="Creator tools" detail="Manage shared papers" onPress={() => go({ name: 'mykeys' })} tint={c.coral} delay={280} />}
       </View>
       <FadeIn delay={300}>
