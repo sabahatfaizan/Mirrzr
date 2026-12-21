@@ -4,6 +4,7 @@ import { cacheDirectory, deleteAsync, writeAsStringAsync } from 'expo-file-syste
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as SecureStore from 'expo-secure-store';
+import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from '@preeternal/react-native-document-scanner-plugin';
 import { Alert } from 'react-native';
 import { mergeSets, parseJson, toPicks, toSets } from './extract.ts';
 
@@ -255,8 +256,27 @@ const askMore = (n: number) =>
     Alert.alert('Page added', `${n} page${n > 1 ? 's' : ''} so far. Add another page?`,
       [{ text: 'Done', onPress: () => resolve(false) }, { text: 'Add page', onPress: () => resolve(true) }], { cancelable: false }));
 
-/** The one way the app takes pictures: the ordinary camera, one photo per page, asking after each if there is another page. */
+/**
+ * Google's on-device document scanner (the same idea as CamScanner): it finds the page by itself, takes the picture
+ * when the page is steady, straightens the perspective, crops to the edges, turns it upright, and lets you add more
+ * pages or pick photos from the gallery. 'base' mode only crops and rotates; it does not run filters or "clean-up",
+ * so faint pencil ticks are never wiped away.
+ */
+async function scanWithGoogle(max: number): Promise<string[]> {
+  const res = await DocumentScanner.scanDocument({
+    responseType: ResponseType.ImageFilePath, maxNumDocuments: max, galleryImportAllowed: true, scannerMode: 'base', croppedImageQuality: 95,
+  });
+  if (res.status !== ScanDocumentResponseStatus.Success) return [];
+  const pages: string[] = [];
+  for (const path of res.scannedImages) pages.push(await shrink(path.startsWith('file://') || path.startsWith('content://') ? path : `file://${path}`));
+  return pages;
+}
+
+/** Scans pages. Uses the automatic scanner; if this phone cannot run it, falls back to the ordinary camera. */
 export async function capturePages(maxPages = 24): Promise<{ pages: string[]; fallback: boolean }> {
+  try {
+    return { pages: await scanWithGoogle(maxPages), fallback: false };
+  } catch { /* no Google scanner on this phone: use the camera below */ }
   const pages: string[] = [];
   while (pages.length < maxPages) {
     const one = await getPhoto(true);
@@ -264,7 +284,7 @@ export async function capturePages(maxPages = 24): Promise<{ pages: string[]; fa
     pages.push(one);
     if (pages.length >= maxPages || !(await askMore(pages.length))) break;
   }
-  return { pages, fallback: false };
+  return { pages, fallback: true };
 }
 
 const PAGES_NOTE = ' These are consecutive pages of one document. A key may continue from one page to the next, and one page may hold several keys, for different boards, schools, subjects or years. Read every key on every page.';
