@@ -139,7 +139,7 @@ export default function AddKeys({ done, start }: { done: () => void; start?: 'sc
         <FadeIn><Card style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Icon name="shield-check" color={c.lime} size={23} />
           <View style={{ flex: 1 }}><T bold>Admin verified</T><T size={11} color={c.dim}>Passcode stored securely on this phone.</T></View>
-          <Press onPress={() => { SecureStore.deleteItem('admin_token'); setToken(''); setPasscode(''); setVerified(false); }} label="Forget passcode"><T size={12} color={c.red}>Forget</T></Press>
+          <Press onPress={() => { void SecureStore.deleteItemAsync('admin_token'); setToken(''); setPasscode(''); setVerified(false); }} label="Forget passcode"><T size={12} color={c.red}>Forget</T></Press>
         </Card></FadeIn>
       )}
       {verified && (
