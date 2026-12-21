@@ -43,7 +43,7 @@ export default function Keys({ add }: { add: () => void }) {
       )}
       {groups.map(g => (
         <View key={g} style={{ gap: 8 }}>
-          {(groups.length > 1 || g !== 'No board') && <T bold color={c.purple}>{g}</T>}
+          {(groups.length > 1 || g !== 'No board') && <T bold color={c.lime}>{g}</T>}
           {shown.filter(e => (e.board || 'No board') === g).map((e, i) => (
             <FadeIn key={e.id} delay={stagger(i)}><Card style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1, gap: 3 }}>
