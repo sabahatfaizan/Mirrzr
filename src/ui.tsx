@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { OTHER } from './data';
 
 export const c = {
-  bg: '#141414', bar: '#1a1a1a', card: '#1f1f1f', head: '#2a2a2a', line: '#333333', text: '#f1f1f1', dim: '#9a9a9a',
-  purple: '#8e5cc4', purpleDeep: '#5b3785', purpleSoft: '#2a2033', green: '#14b81f', red: '#f85552', cyan: '#1fb6d5', mint: '#3ecf8e',
-  orange: '#f5874f', yellow: '#d8c53a', blue: '#5b93f0',
+  bg: '#0B1020', bar: '#10182B', card: '#172139', head: '#202D46', line: '#31415E', text: '#F5F3E8', dim: '#A5B0C4',
+  lime: '#C6F432', limeDeep: '#91B51E', limeSoft: '#29351A', green: '#C6F432', red: '#FF6B68', cyan: '#52D6E8', mint: '#52D6E8',
+  orange: '#FF9A62', yellow: '#F5D76E', blue: '#78A9FF', coral: '#FF6B68', aqua: '#52D6E8',
 };
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 export const Icon = ({ name, size = 22, color = c.text }: { name: IconName; size?: number; color?: string }) =>
@@ -88,8 +88,8 @@ export const Card = ({ style, ...p }: ViewProps) => <View {...p} style={[s.card,
 export function Button({ title, onPress, disabled, busy, ghost, icon, label }: { title?: string; onPress: () => void; disabled?: boolean; busy?: boolean; ghost?: boolean; icon?: IconName; label?: string }) {
   return (
     <Press onPress={onPress} disabled={disabled || busy} label={label ?? title} style={[s.button, ghost ? s.ghost : null, disabled && { opacity: 0.45 }]}>
-      {busy ? <ActivityIndicator color="#fff" size="small" /> : icon ? <Icon name={icon} size={title ? 18 : 22} /> : null}
-      {title ? <T bold>{title}</T> : null}
+      {busy ? <ActivityIndicator color="#0B1020" size="small" /> : icon ? <Icon name={icon} size={title ? 18 : 22} color={ghost ? c.lime : '#0B1020'} /> : null}
+      {title ? <T bold color={ghost ? c.text : '#0B1020'}>{title}</T> : null}
     </Press>
   );
 }
@@ -174,7 +174,7 @@ export const Title = ({ children }: { children: string }) => (
 
 const s = StyleSheet.create({
   card: { backgroundColor: c.card, borderRadius: 12, padding: 14, gap: 8, elevation: 3 },
-  button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.purple, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 18 },
+  button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.lime, borderRadius: 15, paddingVertical: 13, paddingHorizontal: 18 },
   ghost: { backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep },
   input: { color: c.text, backgroundColor: c.bar, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 11 },
   chip: { borderWidth: 1, borderColor: c.line, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14 },
