@@ -107,7 +107,7 @@ export default function Scan({ paper, done }: { paper?: Paper; done: (exam: Exam
                 {OPTIONS.map(letter => {
                   const on = picks[q] === letter;
                   return <Press key={letter} onPress={() => choose(q, letter)} label={`Question ${q}, option ${letter}`} role="radio" state={{ selected: on }}
-                    style={{ flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 9, borderWidth: 1.5, borderColor: on ? c.purple : c.line, backgroundColor: on ? c.purpleSoft : c.bar }}>
+                    style={{ flex: 1, alignItems: 'center', paddingVertical: 13, borderRadius: 9, borderWidth: 1.5, borderColor: on ? c.lime : c.line, backgroundColor: on ? c.limeSoft : c.bar }}>
                     <T bold color={on ? '#d8b9ff' : c.text}>{letter}</T>
                   </Press>;
                 })}
@@ -133,8 +133,8 @@ export default function Scan({ paper, done }: { paper?: Paper; done: (exam: Exam
         <T color={c.dim} size={12}>{`${exam.code ? `Paper code ${exam.code} · ` : ''}${exam.total} questions. Keep each page flat and well lit, with all the question numbers visible.`}</T>
       </Card>
       <Press onPress={take} disabled={busy} label="Take photo of answer sheet" pressed={0.97}>
-        <Card style={{ alignItems: 'center', paddingVertical: 34, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.purple }}>
-          {images.length ? <Icon name="camera-plus-outline" size={48} color={c.purple} /> : <Pulse><Icon name="camera-outline" size={52} color={c.purple} /></Pulse>}
+        <Card style={{ alignItems: 'center', paddingVertical: 34, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.lime }}>
+          {images.length ? <Icon name="camera-plus-outline" size={48} color={c.lime} /> : <Pulse><Icon name="camera-outline" size={52} color={c.lime} /></Pulse>}
           <T color={c.dim} size={12}>{images.length ? 'Tap to add another page' : 'Take a photo'}</T>
         </Card>
       </Press>
