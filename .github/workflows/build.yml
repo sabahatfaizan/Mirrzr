@@ -55,7 +55,7 @@ jobs:
         with:
           name: MCQ-Grader-apk
           path: android/app/build/outputs/apk/release/app-release.apk
-      - name: Publish to the latest-apk release (shown in Cznnect Admin > My apps)
+      - name: Publish the latest APK release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
