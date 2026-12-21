@@ -1,4 +1,4 @@
-import { ActivityIndicator, Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { OTHER } from './data';
@@ -108,7 +108,18 @@ export function Chips({ all, values, value, set }: { all: string; values: string
     </View>
   );
 }
-export const Logo = ({ size = 34 }: { size?: number }) => <Image source={require('../assets/logo.png')} style={{ width: size, height: size, borderRadius: size * 0.22 }} accessibilityLabel="MCQ Grader" />;
+export function Logo({ size = 34 }: { size?: number }) {
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 12 }).start(); }, []);
+  return (
+    <View accessibilityLabel="MCQ Grader" accessibilityRole="image" style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{ width: size * 0.55, height: size * 0.55, transform: [{ scale: pop }] }}>
+        <View style={{ position: 'absolute', width: size * 0.16, height: size * 0.34, borderRadius: size * 0.08, backgroundColor: '#0B1020', left: size * 0.07, top: size * 0.19, transform: [{ rotate: '-43deg' }] }} />
+        <View style={{ position: 'absolute', width: size * 0.16, height: size * 0.57, borderRadius: size * 0.08, backgroundColor: '#0B1020', left: size * 0.31, top: -size * 0.01, transform: [{ rotate: '43deg' }] }} />
+      </Animated.View>
+    </View>
+  );
+}
 
 /** A dropdown. value '' means "all" (or nothing chosen). allowOther adds a typed entry; the typed text is passed to onChange. */
 export function Select({ label, value, options, onChange, allLabel, allowOther }: { label: string; value: string; options: string[]; onChange: (v: string) => void; allLabel?: string; allowOther?: boolean }) {
