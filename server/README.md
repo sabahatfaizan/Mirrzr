@@ -35,7 +35,7 @@ Do not put either secret in the app source, GitHub, or a public message. Save an
 
 ## 5. Test the Worker
 
-Open these URLs in a browser:
+Open these URLs in a browser (the passcode check is a GET request):
 
 - `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/library` should return an empty library initially.
 - `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev/admin/check` should return HTTP 401 without the passcode. This is expected.
@@ -45,7 +45,7 @@ The app will use the Worker only after the owner sets `SERVER` in `src/config.ts
 ## API
 
 - `GET /library`: public shared library.
-- `POST /admin/check`: checks `x-admin-token`.
+- `GET /admin/check`: checks `x-admin-token`.
 - `POST /library/papers`: requires `x-admin-token`; accepts `{ "papers": [...] }`.
 - `DELETE /library/papers/:code`: requires `x-admin-token`.
 - `POST /ai`: Gemini JSON request; rate-limited to 60 requests per device per UTC day. A valid admin token bypasses the device limit.
