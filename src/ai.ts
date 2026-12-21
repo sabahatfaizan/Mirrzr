@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
+import { cacheDirectory, deleteAsync, writeAsStringAsync } from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as SecureStore from 'expo-secure-store';
@@ -25,7 +26,7 @@ export const setModel = (p: Provider, v: string) => SecureStore.setItem(`model_$
 type Part = { kind: 'image'; data: string } | { kind: 'pdf'; data: string } | { kind: 'text'; text: string };
 const image = (data: string): Part => ({ kind: 'image', data });
 
-async function shrink(uri: string, width?: number, height?: number, maxSide = 1800) {
+async function shrink(uri: string, width?: number, height?: number, maxSide = 2400) {
   const ctx = ImageManipulator.manipulate(uri);
   let img = await ctx.renderAsync();
   width ??= img.width;
@@ -36,6 +37,34 @@ async function shrink(uri: string, width?: number, height?: number, maxSide = 18
   }
   return (await img.saveAsync({ compress: 0.85, format: SaveFormat.JPEG, base64: true })).base64!;
 }
+
+/**
+ * Cuts a photo into three overlapping strips so small print and pencil marks are sent enlarged. A raw phone photo of a
+ * whole book page (answer grids, columns of questions) is often too small for the AI to read in one piece, which is why
+ * people used to have to scan it first. 'rows' = top/middle/bottom, 'cols' = left/middle/right.
+ */
+async function strips(b64: string, mode: 'rows' | 'cols'): Promise<string[]> {
+  const uri = `${cacheDirectory}strip-src-${Date.now()}.jpg`;
+  try {
+    await writeAsStringAsync(uri, b64, { encoding: 'base64' });
+    const { width: w, height: h } = await ImageManipulator.manipulate(uri).renderAsync();
+    const n = 3, overlap = 0.35;
+    const whole = mode === 'rows' ? h : w;
+    const size = whole / (1 + (n - 1) * (1 - overlap));
+    const out: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const start = Math.round(i * size * (1 - overlap));
+      const len = Math.round(Math.min(size, whole - start));
+      const ctx = ImageManipulator.manipulate(uri);
+      ctx.crop(mode === 'rows' ? { originX: 0, originY: start, width: w, height: len } : { originX: start, originY: 0, width: len, height: h });
+      const img = await ctx.renderAsync();
+      out.push((await img.saveAsync({ compress: 0.85, format: SaveFormat.JPEG, base64: true })).base64!);
+    }
+    return out;
+  } catch { return []; } // if cutting fails, the whole page alone is still sent
+  finally { deleteAsync(uri, { idempotent: true }).catch(() => {}); }
+}
+const STRIPS_NOTE = (mode: 'rows' | 'cols') => ` The FIRST image is the whole page. The next three images are ENLARGED, OVERLAPPING ${mode === 'rows' ? 'horizontal strips (top, middle, bottom)' : 'vertical strips (left, middle, right)'} of that same page, for reading small print and marks clearly. Use the whole page to find headings and layout, and the strips to read details. Because the strips overlap, the same item can appear twice: report each exam and each question once.`;
 
 export async function getPhoto(camera: boolean) {
   if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error('Camera permission is off.');
@@ -184,8 +213,13 @@ async function claude(parts: Part[], prompt: string) {
 
 const KEY_PROMPT = "This is a scanned answer-key page from a Bangladesh SSC/NCTB guide book (often Panjeree). IMPORTANT: these pages may contain several separate board answer keys on ONE page.\n\nRead the SMALL MCQ ANSWER GRID under each board heading. A typical section has a heading such as \"কুমিল্লা বোর্ড ২০২৪\", followed by a boxed grid with question numbers 1–15 on the first row and 16–30 on the second row. Each question number is paired with a circled Bengali option letter (ক, খ, গ, ঘ) or an equivalent option marker. The grid, not the explanatory prose below it, is the answer key.\n\nThe page may contain multiple sections for different boards and years (for example Cumilla, Chattogram, Sylhet, Mymensingh). Treat EACH board/year grid as a separate exam. Never combine answers from different board sections. Associate each grid only with the heading immediately above it. Extract all clearly visible answers from every grid, including both rows. Bengali digits ০–৯ are question numbers and must be converted to ordinary digits 0–9.\n\nIgnore the numbered written-response questions and paragraphs below the grid, including the heading \"ব্যাখ্যা\" and any prose/explanations. Those numbers are NOT MCQ answer numbers. Do not infer answers from the explanations and do not solve any questions.\n\nReturn ONLY valid JSON in this exact shape:\n{\"exams\":[{\"board\":\"Cumilla Board\",\"school\":\"\",\"subject\":\"\",\"year\":\"2024\",\"title\":\"SSC Bangla 1st Paper\",\"key\":{\"1\":\"A\",\"2\":\"B\",\"3\":\"C\",\"4\":\"D\"}}]}\n\nMap ক=A, খ=B, গ=C, ঘ=D. If a grid uses A/B/C/D or 1/2/3/4, map those to A/B/C/D too. Preserve the exact question number associated with each answer. Do not shift answers between adjacent cells or rows. Include every clearly readable answer. Omit a question only when its answer mark is genuinely unreadable or absent. Never guess. If a grid is partly cut off, return its readable answers rather than discarding the whole section. Use empty strings for metadata not shown. Do not invent school names.";
 
+// One photographed page: the whole page plus enlarged strips of it.
+async function keyPage(b64: string) {
+  const s = await strips(b64, 'rows');
+  return claude([image(b64), ...s.map(image)], KEY_PROMPT + (s.length ? STRIPS_NOTE('rows') : ''));
+}
 export async function readKeys(file: Part, board: string, school: string, subject: string) {
-  return toSets(await claude([file], KEY_PROMPT), board, school, subject);
+  return toSets(file.kind === 'image' ? await keyPage(file.data) : await claude([file], KEY_PROMPT), board, school, subject);
 }
 
 /** Answers pasted or typed as plain text, in any layout: "1-B 2-C", "১. ক", a table copied from a guide, and so on. */
@@ -210,7 +244,9 @@ How to read:
 
 Return ONLY valid JSON in this exact shape:
 {"answers":{"1":"B","2":null,"3":"D"},"unclear":[2]}`.replace('${total}', String(total));
-  const json = await claude(images.map(image), prompt);
+  // A single photographed paper is sent whole plus its three enlarged column strips, so faint pencil ticks can be seen.
+  const cols = images.length === 1 ? await strips(images[0], 'cols') : [];
+  const json = await claude([...images, ...cols].map(image), prompt + (cols.length ? STRIPS_NOTE('cols') : ''));
   return toPicks(json, total);
 }
 
@@ -235,10 +271,10 @@ const PAGES_NOTE = ' These are consecutive pages of one document. A key may cont
 /** Reads many scanned pages, a few at a time, and joins keys that run across pages. */
 export async function readKeysPages(pages: string[], board: string, school: string, subject: string, onProgress?: (done: number, total: number) => void) {
   const all: ReturnType<typeof toSets> = [];
-  const size = 5;
-  for (let i = 0; i < pages.length; i += size) {
+  // One request per page, each with the page and its enlarged strips; keys that run over several pages are joined afterwards.
+  for (let i = 0; i < pages.length; i++) {
     onProgress?.(i, pages.length);
-    all.push(...toSets(await claude(pages.slice(i, i + size).map(image), KEY_PROMPT + PAGES_NOTE), board, school, subject));
+    all.push(...toSets(await keyPage(pages[i]), board, school, subject));
   }
   onProgress?.(pages.length, pages.length);
   return mergeSets(all);

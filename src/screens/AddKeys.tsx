@@ -23,7 +23,7 @@ export default function AddKeys({ done, start }: { done: () => void; start?: 'sc
     const good = sets.filter(s => !s.missing.length);
     const bad = sets.filter(s => s.missing.length);
     const skipped = bad.map(s => `${s.title}: could not read Q${s.missing.join(', ')}`).join('\n');
-    if (!good.length) return Alert.alert('No complete answer key found', skipped || 'Check that the pages show question numbers and answers.');
+    if (!good.length) return Alert.alert(sets.length ? 'No complete answer key found' : 'No answer grid found', skipped || 'The AI found no answers on this photo. Hold the phone steady so the whole page is sharp and lit, or try Gemini in Settings.');
     const names = good.map(s => `• ${[s.board, s.school, s.title, s.year].filter(Boolean).join(' · ')} (${s.total} Q)`);
     const listed = names.length > 12 ? [...names.slice(0, 12), `…and ${names.length - 12} more`] : names;
     Alert.alert(`Found ${good.length} ${good.length === 1 ? 'key' : 'keys'}`, listed.join('\n') + (skipped ? `\n\nNot saved:\n${skipped}` : ''),
