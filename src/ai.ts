@@ -8,6 +8,7 @@ import DocumentScanner, { ResponseType, ScanDocumentResponseStatus } from '@pree
 import { Alert } from 'react-native';
 import { mergeReadings, mergeSets, parseJson, toPicks, toSets } from './extract.ts';
 import { toHeading, type Heading } from './library.ts';
+import { SERVER } from './config';
 
 // Keys are typed in by the phone's owner and kept in encrypted storage. They are never in the code or the APK.
 export type Provider = 'gemini' | 'groq' | 'openai' | 'anthropic';
@@ -27,6 +28,14 @@ export const setModel = (p: Provider, v: string) => SecureStore.setItem(`model_$
 
 type Part = { kind: 'image'; data: string } | { kind: 'pdf'; data: string } | { kind: 'text'; text: string };
 const image = (data: string): Part => ({ kind: 'image', data });
+
+function getDeviceId() {
+  const existing = store('device_id');
+  if (existing) return existing;
+  const id = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  SecureStore.setItem('device_id', id);
+  return id;
+}
 
 async function shrink(uri: string, width?: number, height?: number, maxSide = 2400) {
   const ctx = ImageManipulator.manipulate(uri);
@@ -125,9 +134,23 @@ const BACKUPS: Partial<Record<Provider, string[]>> = {
 
 // One call, whichever provider is chosen. Returns the reply text, which must be JSON.
 async function askModel(parts: Part[], prompt: string): Promise<string> {
+  const server = SERVER.trim().replace(/\/+$/, '');
+  if (server) {
+    const headers: Record<string, string> = { 'content-type': 'application/json', 'x-device': getDeviceId() };
+    const adminToken = store('admin_token');
+    if (adminToken) headers['x-admin-token'] = adminToken;
+    let response: Response;
+    try {
+      response = await fetch(`${server}/ai`, { method: 'POST', headers, body: JSON.stringify({ parts, prompt }) });
+    } catch { throw new Error('No connection to the AI server. Check your internet and try again.'); }
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : `AI server error (${response.status}).`);
+    if (typeof result.text !== 'string' || !result.text) throw new Error('The AI server returned an empty response. Try again.');
+    return result.text;
+  }
   const provider = getProvider();
   const key = getApiKey(provider);
-  if (!key) throw new Error(`Add your ${PROVIDERS[provider].label} key in Settings first.`);
+  if (!key) throw new Error('The AI server is not configured yet. The app owner must deploy it or add an AI key in Creator tools.');
   if (provider === 'groq') {
     if (parts.some(p => p.kind === 'pdf')) throw new Error('Groq cannot read PDFs. Use a photo of the page, or switch to Gemini in Settings.');
     if (parts.filter(p => p.kind === 'image').length > 5) throw new Error('Groq reads up to 5 pages at a time. Scan fewer pages, or switch to Gemini in Settings.');
