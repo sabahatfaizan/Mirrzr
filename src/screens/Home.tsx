@@ -82,28 +82,27 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
   };
 
   const segments = creator ? [GRADE, CREATOR, MORE] : [GRADE, MORE];
-  const tiles: TileSpec[][] = [
-    [
-      { label: 'Scan Paper', icon: 'camera-outline', color: c.orange, onPress: () => go({ name: 'scan' }) },
-      { label: 'Results', icon: 'clipboard-check-outline', color: c.mint, onPress: () => go({ name: 'results' }) },
-      { label: 'Latest Result', icon: 'history', color: c.yellow, sub: latest ? `${latest.correct}/${latest.total}` : undefined, onPress: () => go(latest ? { name: 'result', exam: latest, attemptId: latest.attemptId } : { name: 'results' }) },
-      { label: 'Papers', icon: 'file-document-outline', color: c.purple, sub: level, onPress: () => go({ name: 'keys' }) },
-    ],
-    ...(creator ? [[
-      { label: 'Scan Answers', icon: 'camera-plus-outline', color: c.red, onPress: () => go({ name: 'addkeys', start: 'scan' }) },
-      { label: 'Paste Answers', icon: 'clipboard-text-outline', color: c.cyan, onPress: () => go({ name: 'addkeys', start: 'paste' }) },
-      { label: 'Import File', icon: 'file-upload-outline', color: c.blue, onPress: () => go({ name: 'addkeys', start: 'file' }) },
-      { label: 'My Keys', icon: 'key-outline', color: c.purple, onPress: () => go({ name: 'mykeys' }) },
-      { label: 'Back up', icon: 'cloud-upload-outline', color: c.mint, onPress: () => go({ name: 'settings' }) },
-      { label: 'Restore', icon: 'backup-restore', color: c.orange, onPress: () => go({ name: 'settings' }) },
-    ]] : []),
-    [
-      { label: 'AI Key', icon: 'creation', color: c.purple, onPress: () => go({ name: 'settings' }) },
-      { label: testing ? 'Testing…' : 'Test AI', icon: 'flash-outline', color: c.yellow, onPress: test },
-      { label: 'Updates', icon: 'cloud-download-outline', color: c.cyan, sub: `Build ${currentBuild()}`, onPress: updates },
-      { label: 'Settings', icon: 'cog-outline', color: c.blue, onPress: () => go({ name: 'settings' }) },
-    ],
+  const grade: TileSpec[] = [
+    { label: 'Scan Paper', icon: 'camera-outline', color: c.orange, onPress: () => go({ name: 'scan' }) },
+    { label: 'Results', icon: 'clipboard-check-outline', color: c.mint, onPress: () => go({ name: 'results' }) },
+    { label: 'Latest Result', icon: 'history', color: c.yellow, sub: latest ? `${latest.correct}/${latest.total}` : undefined, onPress: () => go(latest ? { name: 'result', exam: latest, attemptId: latest.attemptId } : { name: 'results' }) },
+    { label: 'Papers', icon: 'file-document-outline', color: c.purple, sub: level, onPress: () => go({ name: 'keys' }) },
   ];
+  const creatorTiles: TileSpec[] = [
+    { label: 'Scan Answers', icon: 'camera-plus-outline', color: c.red, onPress: () => go({ name: 'addkeys', start: 'scan' }) },
+    { label: 'Paste Answers', icon: 'clipboard-text-outline', color: c.cyan, onPress: () => go({ name: 'addkeys', start: 'paste' }) },
+    { label: 'Import File', icon: 'file-upload-outline', color: c.blue, onPress: () => go({ name: 'addkeys', start: 'file' }) },
+    { label: 'My Keys', icon: 'key-outline', color: c.purple, onPress: () => go({ name: 'mykeys' }) },
+    { label: 'Back up', icon: 'cloud-upload-outline', color: c.mint, onPress: () => go({ name: 'settings' }) },
+    { label: 'Restore', icon: 'backup-restore', color: c.orange, onPress: () => go({ name: 'settings' }) },
+  ];
+  const more: TileSpec[] = [
+    { label: 'AI Key', icon: 'creation', color: c.purple, onPress: () => go({ name: 'settings' }) },
+    { label: testing ? 'Testing…' : 'Test AI', icon: 'flash-outline', color: c.yellow, onPress: test },
+    { label: 'Updates', icon: 'cloud-download-outline', color: c.cyan, sub: `Build ${currentBuild()}`, onPress: updates },
+    { label: 'Settings', icon: 'cog-outline', color: c.blue, onPress: () => go({ name: 'settings' }) },
+  ];
+  const tiles = creator ? [grade, creatorTiles, more] : [grade, more];
 
   return (
     <>
