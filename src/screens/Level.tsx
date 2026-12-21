@@ -15,8 +15,8 @@ export default function Level({ onPick }: { onPick: (l: LevelId) => void }) {
       </View></FadeIn>
       {LEVELS.map((l, i) => (
         <FadeIn key={l} delay={150 + i * 90}><Press onPress={() => onPick(l)} label={l} pressed={0.97}>
-          <Card style={{ alignItems: 'center', paddingVertical: 26, borderWidth: 1, borderColor: c.purpleDeep }}>
-            <T bold size={26} color="#d8b9ff">{l}</T>
+          <Card style={{ alignItems: 'center', paddingVertical: 26, borderWidth: 1, borderColor: c.limeDeep }}>
+            <T bold size={26} color={c.lime}>{l}</T>
             <T color={c.dim}>{CLASSES[l]}</T>
           </Card>
         </Press></FadeIn>
