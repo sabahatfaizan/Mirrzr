@@ -101,7 +101,7 @@ export function Chips({ all, values, value, set }: { all: string; values: string
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {['', ...list].map(v => (
-        <Pressable key={v} onPress={() => set(v)} style={[s.chip, value === v && { backgroundColor: c.purple, borderColor: c.purple }]}>
+        <Pressable key={v} onPress={() => set(v)} style={[s.chip, value === v && { backgroundColor: c.lime, borderColor: c.lime }]}>
           <T size={13}>{v || all}</T>
         </Pressable>
       ))}
@@ -149,8 +149,8 @@ export function Select({ label, value, options, onChange, allLabel, allowOther }
 }
 const Row = ({ text, on, onPress }: { text: string; on: boolean; onPress: () => void }) => (
   <Pressable onPress={onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: 1, borderColor: c.line }}>
-    <T color={on ? c.purple : c.text} bold={on}>{text}</T>
-    {on && <Icon name="check" size={20} color={c.purple} />}
+    <T color={on ? c.lime : c.text} bold={on}>{text}</T>
+    {on && <Icon name="check" size={20} color={c.lime} />}
   </Pressable>
 );
 
@@ -158,8 +158,8 @@ const Row = ({ text, on, onPress }: { text: string; on: boolean; onPress: () => 
 export function BigAction({ icon, label, onPress, disabled, active }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; active?: boolean }) {
   return (
     <Press onPress={onPress} disabled={disabled} label={label} pressed={0.94}
-      style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 18, borderRadius: 14, backgroundColor: active ? c.purpleSoft : c.card, borderWidth: 1, borderColor: active ? c.purple : c.line, opacity: disabled ? 0.45 : 1 }}>
-      <Icon name={icon} size={32} color={c.purple} />
+      style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 18, borderRadius: 14, backgroundColor: active ? c.limeSoft : c.card, borderWidth: 1, borderColor: active ? c.lime : c.line, opacity: disabled ? 0.45 : 1 }}>
+      <Icon name={icon} size={32} color={c.lime} />
       <T size={13} bold>{label}</T>
     </Press>
   );
@@ -175,7 +175,7 @@ export const Title = ({ children }: { children: string }) => (
 const s = StyleSheet.create({
   card: { backgroundColor: c.card, borderRadius: 12, padding: 14, gap: 8, elevation: 3 },
   button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.lime, borderRadius: 15, paddingVertical: 13, paddingHorizontal: 18 },
-  ghost: { backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep },
+  ghost: { backgroundColor: c.limeSoft, borderWidth: 1, borderColor: c.limeDeep },
   input: { color: c.text, backgroundColor: c.bar, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 11 },
   chip: { borderWidth: 1, borderColor: c.line, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14 },
 });
