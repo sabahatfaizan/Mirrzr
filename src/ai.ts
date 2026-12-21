@@ -134,7 +134,7 @@ const BACKUPS: Partial<Record<Provider, string[]>> = {
 
 // One call, whichever provider is chosen. Returns the reply text, which must be JSON.
 async function askModel(parts: Part[], prompt: string): Promise<string> {
-  const server = SERVER.trim().replace(/\\/+$/, '');
+  const server = SERVER.trim().replace(/\/+$/, '');
   if (server) {
     const headers: Record<string, string> = { 'content-type': 'application/json', 'x-device': getDeviceId() };
     const adminToken = store('admin_token');
