@@ -56,8 +56,8 @@ export default function FindPaper({ onPick }: { onPick: (paper: Paper, pages: st
         <Button icon="check" title="Open paper" disabled={!code.trim()} onPress={byCode} />
       </Card>
       <Press onPress={scan} disabled={busy} label="Scan the paper to find it" pressed={0.97}>
-        <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 24, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.purple }}>
-          <Pulse><Icon name={busy ? 'timer-sand' : 'camera-outline'} size={44} color={c.purple} /></Pulse>
+        <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 24, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.lime }}>
+          <Pulse><Icon name={busy ? 'timer-sand' : 'camera-outline'} size={44} color={c.lime} /></Pulse>
           <T bold>{busy ? 'Finding your paper…' : 'Scan the paper instead'}</T>
           <T center color={c.dim} size={12}>The app reads the code or the heading on the first page and finds the paper. These pages are then graded, so there is nothing to scan twice.</T>
         </Card>
