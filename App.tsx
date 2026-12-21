@@ -5,7 +5,6 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Button, FadeIn, Icon, Logo, Press, T, c, type IconName } from './src/ui';
 import { type Exam } from './src/db';
 import Home from './src/screens/Home';
-import Splash from './src/Splash';
 import Keys from './src/screens/Keys';
 import Papers from './src/screens/Papers';
 import Level from './src/screens/Level';
@@ -32,9 +31,9 @@ function TabItem({ label, icon, iconOn, on, onPress }: { label: string; icon: Ic
   return (
     <Press onPress={onPress} label={label} pressed={0.9} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
       <View style={{ width: 60, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={{ position: 'absolute', width: 60, height: 32, borderRadius: 16, backgroundColor: c.purple, opacity: v, transform: [{ scaleX: v }] }} />
+        <Animated.View style={{ position: 'absolute', width: 60, height: 32, borderRadius: 16, backgroundColor: c.lime, opacity: v, transform: [{ scaleX: v }] }} />
         <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
-          <Icon name={on ? iconOn : icon} size={24} color={on ? '#fff' : c.dim} />
+          <Icon name={on ? iconOn : icon} size={24} color={on ? '#0B1020' : c.dim} />
         </Animated.View>
       </View>
       <T size={11} color={on ? c.text : c.dim} bold={on}>{label}</T>
@@ -45,8 +44,8 @@ function TabItem({ label, icon, iconOn, on, onPress }: { label: string; icon: Ic
 // A round lilac button in the header, like the shortcuts at the top of Udvash.
 function RoundButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Press onPress={onPress} label={label} pressed={0.88} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#e6dbf6', alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={21} color={c.purpleDeep} />
+    <Press onPress={onPress} label={label} pressed={0.88} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={21} color={'#0B1020'} />
     </Press>
   );
 }
@@ -69,7 +68,6 @@ class Guard extends Component<{ children: ReactNode }, { error?: Error }> {
 }
 
 export default function App() {
-  const [splash, setSplash] = useState(true);
   const [stack, setStack] = useState<Route[]>([{ name: 'home' }]);
   const [level, setLevelState] = useState<LevelId | ''>(getLevel);
   const route = stack[stack.length - 1];
@@ -106,7 +104,7 @@ export default function App() {
         </View>
         <ScrollView key={level ? stack.length + route.name : 'level'} contentContainerStyle={{ padding: 14, gap: 12 }} keyboardShouldPersistTaps="handled">
           {!level ? <Level onPick={l => { setLevel(l); setLevelState(l); }} /> : <FadeIn y={10}><Guard>
-            {route.name === 'home' && <Home go={go} ready={!splash} />}
+            {route.name === 'home' && <Home go={go} ready={true} />}
             {route.name === 'scan' && <Scan paper={route.paper} done={(exam, attemptId) => setStack([{ name: 'home' }, { name: 'result', exam, attemptId }])} />}
             {route.name === 'result' && <Result exam={route.exam} attemptId={route.attemptId} scanAgain={() => tab('scan')} />}
             {route.name === 'results' && <Results open={(exam, attemptId) => go({ name: 'result', exam, attemptId })} />}
@@ -121,7 +119,6 @@ export default function App() {
             {tabs.map(([name, label, icon, iconOn]) => <TabItem key={name} label={label} icon={icon} iconOn={iconOn} on={active === name} onPress={() => tab(name)} />)}
           </View>
         )}
-        {splash && <Splash onDone={() => setSplash(false)} />}
       </SafeAreaView>
     </SafeAreaProvider>
   );
