@@ -36,7 +36,6 @@ export function ensureExam(p: Paper): Exam {
   return { id, board: p.board, school: p.school, subject: p.subject, year: p.year, title: p.title, total: p.total, code: p.code };
 }
 export const getKey = (id: number): Key => JSON.parse(db.getFirstSync<{ key: string }>('SELECT key FROM exams WHERE id=?', [id])!.key);
-export const getKey = (id: number): Key => JSON.parse(db.getFirstSync<{ key: string }>('SELECT key FROM exams WHERE id=?', [id])!.key);
 export const saveAttempt = (examId: number, correct: number, picks: Picks, unclear: number[]) =>
   db.runSync('INSERT INTO attempts(exam_id,taken_at,correct,picks,unclear) VALUES(?,?,?,?,?)',
     [examId, new Date().toISOString(), correct, JSON.stringify(picks), JSON.stringify(unclear)]).lastInsertRowId;
