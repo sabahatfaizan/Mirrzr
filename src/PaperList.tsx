@@ -12,7 +12,7 @@ export function PaperCard({ paper, onPress }: { paper: Paper; onPress: () => voi
           <T bold size={15}>{paper.title}</T>
           <T color={c.dim} size={12}>{[paper.board, paper.school, paper.year, `${paper.total} Q`].filter(Boolean).join(' · ')}</T>
         </View>
-        <View style={{ backgroundColor: c.limeSoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 }}><T size={12} color=c.lime bold>{paper.code}</T></View>
+        <View style={{ backgroundColor: c.limeSoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 }}><T size={12} color={c.lime} bold>{paper.code}</T></View>
         <Icon name="chevron-right" color={c.dim} />
       </Card>
     </Press>
