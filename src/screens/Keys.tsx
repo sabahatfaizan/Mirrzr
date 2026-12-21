@@ -13,7 +13,7 @@ export default function Keys({ add }: { add: () => void }) {
       <Title>Creator tools</Title>
       <FadeIn><Card style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Icon name="database-check" size={30} color={c.lime} />
+          <Icon name="database-outline" size={30} color={c.lime} />
           <View style={{ flex: 1 }}>
             <T bold size={17}>Shared answer library</T>
             <T size={12} color={c.dim}>{`${papers.length} papers across SSC and HSC`}</T>
