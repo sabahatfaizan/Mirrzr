@@ -32,7 +32,7 @@ export function getLibrary(): Library {
 
 /** Downloads the newest library file. Papers with mistakes are skipped; if the whole file is unreadable nothing changes. */
 export async function refreshLibrary(): Promise<{ papers: number; skipped: number }> {
-  const server = SERVER.trim().replace(/\\/+$/, '');
+  const server = SERVER.trim().replace(/\/+$/, '');
   const url = server ? `${server}/library?t=${Date.now()}` : `${LIBRARY_URL}?t=${Date.now()}`;
   const res = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } }).catch(() => { throw new Error('No connection. The library updates when you are online.'); });
   if (!res.ok) throw new Error(`Could not download the library (${res.status}).`);
