@@ -62,10 +62,10 @@ export default function Settings() {
         </View>
       </Card></FadeIn>
       <FadeIn delay={60}><Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="book-open-page-variant-outline" color={c.purple} /><T bold>Paper library</T></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="book-open-page-variant-outline" color={c.lime} /><T bold>Paper library</T></View>
         <T color={c.dim} size={12}>{`${library.papers.length} papers${library.updated ? ` · updated ${library.updated}` : ''}. New papers arrive by themselves when the app opens.`}</T>
         <Button ghost icon="cloud-download-outline" title="Update now" busy={syncing} disabled={syncing} onPress={sync} />
-      </Card></FadeIn>}
+      </Card></FadeIn>
       {creator && <FadeIn><Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.lime} /><T bold>Owner AI setup</T></View>
         <Input placeholder="Paste your key here" autoCapitalize="none" autoCorrect={false} secureTextEntry value={key} onChangeText={v => { setKey(v); setApiKey(provider, v); }} />
@@ -79,8 +79,8 @@ export default function Settings() {
           <FadeIn y={8}>
             {(Object.keys(PROVIDERS) as Provider[]).map(p => (
               <Press key={p} onPress={() => pick(p)} role="radio" state={{ selected: p === provider }} pressed={0.98}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: p === provider ? c.purple : c.line }}>
-                <Icon name={p === provider ? 'radiobox-marked' : 'radiobox-blank'} size={20} color={p === provider ? c.purple : c.dim} />
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: p === provider ? c.lime : c.line }}>
+                <Icon name={p === provider ? 'radiobox-marked' : 'radiobox-blank'} size={20} color={p === provider ? c.lime : c.dim} />
                 <T>{PROVIDERS[p].label}</T>
               </Press>
             ))}
@@ -88,9 +88,9 @@ export default function Settings() {
             <T size={12} color={c.dim}>{PROVIDERS[provider].hint}</T>
           </FadeIn>
         )}
-      </Card></FadeIn>
+      </Card></FadeIn>}
       <FadeIn delay={200}><Press onPress={() => { setCreator(!creator); setCreatorOn(!creator); }} role="checkbox" state={{ checked: creator }} label="Creator tools" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
-        <Icon name={creator ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={creator ? c.purple : c.dim} />
+        <Icon name={creator ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={creator ? c.lime : c.dim} />
         <View style={{ flex: 1 }}>
           <T>Creator tools</T>
           <T color={c.dim} size={12}>For the app owner: scan or paste answer keys and turn them into library entries.</T>
