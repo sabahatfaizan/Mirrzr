@@ -6,6 +6,7 @@ import { getLevel, getLibrary, isCreator, refreshLibrary, setCreator, setLevel }
 import { LEVELS, type Level } from '../library.ts';
 import UpdateSheet from '../UpdateSheet';
 import { checkUpdate, currentBuild, type Update } from '../update';
+import { SERVER } from '../config';
 
 export default function Settings() {
   const [provider, setP] = useState<Provider>(getProvider);
@@ -66,7 +67,7 @@ export default function Settings() {
         <T color={c.dim} size={12}>{`${library.papers.length} papers${library.updated ? ` · updated ${library.updated}` : ''}. New papers arrive by themselves when the app opens.`}</T>
         <Button ghost icon="cloud-download-outline" title="Update now" busy={syncing} disabled={syncing} onPress={sync} />
       </Card></FadeIn>
-      {creator && <FadeIn><Card>
+      {creator && !SERVER.trim() && <FadeIn><Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.lime} /><T bold>Owner AI setup</T></View>
         <Input placeholder="Paste your key here" autoCapitalize="none" autoCorrect={false} secureTextEntry value={key} onChangeText={v => { setKey(v); setApiKey(provider, v); }} />
         <Button ghost icon="open-in-new" title={PROVIDERS[provider].free ? 'Get a free key' : 'Get a key'} onPress={() => Linking.openURL(PROVIDERS[provider].keyUrl)} />
@@ -93,7 +94,7 @@ export default function Settings() {
         <Icon name={creator ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={creator ? c.lime : c.dim} />
         <View style={{ flex: 1 }}>
           <T>Creator tools</T>
-          <T color={c.dim} size={12}>For the app owner: scan or paste answer keys and turn them into library entries.</T>
+          <T color={c.dim} size={12}>For the owner and trusted helpers: upload, review and share answer-key PDFs or photos.</T>
         </View>
       </Press></FadeIn>
       <FadeIn delay={240}><Button ghost icon="cloud-download-outline" title="Check for app updates" busy={checking} disabled={checking} onPress={update} /></FadeIn>
