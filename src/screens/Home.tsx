@@ -60,7 +60,7 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
       <FadeIn delay={80}>
         <Press onPress={() => go({ name: 'scan' })} pressed={0.98} style={{ backgroundColor: c.lime, borderRadius: 22, padding: 20, minHeight: 112, flexDirection: 'row', alignItems: 'center', gap: 16, elevation: 6 }}>
           <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: '#0B1020', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="scan" size={29} color={c.lime} />
+            <Icon name="camera-outline" size={29} color={c.lime} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <T bold size={20} color="#0B1020">Scan a paper</T>
