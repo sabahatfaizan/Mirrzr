@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, FadeIn, Icon, Press, T, c, type IconName } from './ui';
 import { currentBuild, useUpdateDownload, type Update } from './update';
 
-const LILAC = '#b7a6ff';
+const LILAC = '#C6F432';
 
 /** The update window: slides up, shows what is coming, fills a bar while it downloads, then opens the installer. */
 export default function UpdateSheet({ update, visible, onClose }: { update: Update; visible: boolean; onClose: () => void }) {
@@ -35,7 +35,7 @@ export default function UpdateSheet({ update, visible, onClose }: { update: Upda
   }, [busy]);
 
   const icon: IconName = state.phase === 'ready' ? 'check-bold' : state.phase === 'failed' ? 'alert-outline' : 'cloud-download-outline';
-  const tint = state.phase === 'ready' ? c.green : state.phase === 'failed' ? c.red : c.purple;
+  const tint = state.phase === 'ready' ? c.green : state.phase === 'failed' ? c.red : c.lime;
   const title = state.phase === 'downloading' ? 'Downloading…' : state.phase === 'ready' ? 'Ready to install' : state.phase === 'failed' ? 'Update failed' : 'Update available';
   const mb = (b: number) => (b / 1e6).toFixed(1);
   const close = () => { if (!busy) onClose(); };
@@ -52,11 +52,11 @@ export default function UpdateSheet({ update, visible, onClose }: { update: Upda
 
         <View style={{ alignItems: 'center', gap: 10, paddingTop: 6 }}>
           <View style={{ width: 96, height: 96, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ position: 'absolute', width: 96, height: 96, borderRadius: 48, backgroundColor: c.purpleSoft }} />
+            <View style={{ position: 'absolute', width: 96, height: 96, borderRadius: 48, backgroundColor: c.limeSoft }} />
             <View style={{ position: 'absolute', width: 96, height: 96, borderRadius: 48, borderWidth: 1.5, borderColor: 'rgba(142,92,196,0.25)' }} />
             {busy && (
               <Animated.View style={{ position: 'absolute', width: 96, height: 96, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-                <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: 'transparent', borderTopColor: c.purple, borderRightColor: LILAC }} />
+                <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: 'transparent', borderTopColor: c.lime, borderRightColor: LILAC }} />
               </Animated.View>
             )}
             <Animated.View style={{ transform: [{ scale: state.phase === 'idle' || busy ? 1 : pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>
@@ -70,7 +70,7 @@ export default function UpdateSheet({ update, visible, onClose }: { update: Upda
         {(busy || state.phase === 'ready') && (
           <FadeIn y={6} style={{ gap: 6 }}>
             <View style={{ height: 10, borderRadius: 5, backgroundColor: c.head, overflow: 'hidden' }}>
-              <Animated.View style={{ height: 10, borderRadius: 5, backgroundColor: state.phase === 'ready' ? c.green : c.purple,
+              <Animated.View style={{ height: 10, borderRadius: 5, backgroundColor: state.phase === 'ready' ? c.green : c.lime,
                 width: fill.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }} />
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -84,7 +84,7 @@ export default function UpdateSheet({ update, visible, onClose }: { update: Upda
           <View style={{ gap: 10 }}>
             {([['database-check-outline', 'Your answer keys and results are kept'], ['swap-horizontal', 'The new version replaces the old one'], ['shield-check-outline', 'Same signed app, nothing else changes']] as [IconName, string][]).map(([i, t], n) => (
               <FadeIn key={t} delay={90 + n * 70} y={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: c.purpleSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={i} size={18} color={c.purple} /></View>
+                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: c.limeSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={i} size={18} color={c.lime} /></View>
                 <T size={13} style={{ flex: 1 }}>{t}</T>
               </FadeIn>
             ))}
