@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, Image, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Animated, Image, View } from 'react-native';
 import { Button, Card, FadeIn, Icon, Press, Pulse, T, c, stagger } from '../ui';
 import { ensureExam, getKey, saveAttempt, type Exam } from '../db';
 import { capturePages, getPhotos, readSheet } from '../ai';
@@ -15,6 +15,17 @@ export default function Scan({ paper, done }: { paper?: Paper; done: (exam: Exam
   const [images, setImages] = useState<string[]>([]);
   const [report, setReport] = useState('');
   const [busy, setBusy] = useState(false);
+  const [readingStatus, setReadingStatus] = useState('');
+  const scanLine = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!busy) { scanLine.setValue(0); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(scanLine, { toValue: 1, duration: 1150, useNativeDriver: true }),
+      Animated.timing(scanLine, { toValue: 0, duration: 0, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [busy]);
   const [review, setReview] = useState(false);
   const [picks, setPicks] = useState<Picks>({});
   const [unclear, setUnclear] = useState<number[]>([]);
@@ -48,13 +59,13 @@ export default function Scan({ paper, done }: { paper?: Paper; done: (exam: Exam
     if (!exam || !images.length) return;
     setBusy(true);
     try {
-      const result = await readSheet(images, exam.total, [exam.title, exam.board, exam.year].filter(Boolean).join(', '));
+      const result = await readSheet(images, exam.total, [exam.title, exam.board, exam.year].filter(Boolean).join(', '), stage => setReadingStatus(stage === 'first' ? 'Pass 1 of 2 · reading the whole pages' : stage === 'second' ? 'Pass 2 of 2 · checking enlarged strips' : 'Comparing both readings'));
       setPicks(result.picks);
       setUnclear(result.unclear);
       setReport(result.checked ? `${result.agreed} of ${exam.total} answers came out the same in two separate readings.` : result.note);
       setReview(true);
     } catch (e) { Alert.alert('Could not read the photos', (e as Error).message); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setReadingStatus(''); }
   };
   const choose = (q: number, value: Letter) => {
     setPicks(p => ({ ...p, [q]: p[q] === value ? null : value }));
@@ -138,11 +149,15 @@ export default function Scan({ paper, done }: { paper?: Paper; done: (exam: Exam
           <T color={c.dim} size={12}>{images.length ? 'Tap to add another page' : 'Take a photo'}</T>
         </Card>
       </Press>
+      {busy && <T size={12} color={c.lime}>{readingStatus || 'Preparing the two-pass check…'}</T>}
       {images.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {images.map((b, i) => (
             <FadeIn key={i} y={6}><Press label={`Remove page ${i + 1}`} onPress={() => setImages(p => p.filter((_, j) => j !== i))}>
-              <Image source={{ uri: `data:image/jpeg;base64,${b}` }} style={{ width: 80, height: 106, borderRadius: 8 }} />
+              <View style={{ width: 80, height: 106, borderRadius: 8, overflow: 'hidden' }}>
+                <Image source={{ uri: `data:image/jpeg;base64,${b}` }} style={{ width: 80, height: 106 }} />
+                {busy && <Animated.View style={{ position: 'absolute', left: 0, right: 0, height: 3, backgroundColor: c.lime, shadowColor: c.lime, shadowOpacity: 0.9, shadowRadius: 7, elevation: 6, transform: [{ translateY: scanLine.interpolate({ inputRange: [0, 1], outputRange: [0, 103] }) }] }} />}
+              </View>
               <View style={{ position: 'absolute', top: 2, right: 2, backgroundColor: '#000a', borderRadius: 9 }}><Icon name="close" size={16} /></View>
             </Press></FadeIn>
           ))}
