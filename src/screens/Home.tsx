@@ -1,9 +1,8 @@
 import { useRef, useState, useEffect } from 'react';
-import { Alert, Animated, Linking, View } from 'react-native';
+import { Alert, Animated, View } from 'react-native';
 import { Button, Card, FadeIn, Icon, Press, T, c, stagger, type IconName } from '../ui';
 import { listAttempts, type Exam } from '../db';
 import { getLevel, isCreator } from '../libraryStore';
-import { PROVIDERS, getApiKey, getProvider, testAi } from '../ai';
 import UpdateCard from '../UpdateCard';
 import UpdateSheet from '../UpdateSheet';
 import { checkUpdate, currentBuild, type Update } from '../update';
@@ -59,20 +58,12 @@ function Tile({ label, icon, color, onPress, sub, delay }: TileSpec & { delay: n
 
 export default function Home({ go, ready }: { go: Go; ready: boolean }) {
   const [seg, setSeg] = useState(0);
-  const [testing, setTesting] = useState(false);
   const [found, setFound] = useState<Update | null>(null);
   const [showUpdate, setShowUpdate] = useState(false);
   const creator = isCreator();
   const level = getLevel();
   const latest = listAttempts()[0];
-  const hasKey = !!getApiKey();
 
-  const test = async () => {
-    setTesting(true);
-    try { await testAi(); Alert.alert('The AI works', 'Your key is good.'); }
-    catch (e) { Alert.alert('The AI did not answer', (e as Error).message); }
-    finally { setTesting(false); }
-  };
   const updates = async () => {
     try {
       const u = await checkUpdate();
@@ -97,8 +88,6 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
     { label: 'Restore', icon: 'backup-restore', color: c.orange, onPress: () => go({ name: 'settings' }) },
   ];
   const more: TileSpec[] = [
-    { label: 'AI Key', icon: 'creation', color: c.purple, onPress: () => go({ name: 'settings' }) },
-    { label: testing ? 'Testing…' : 'Test AI', icon: 'flash-outline', color: c.yellow, onPress: test },
     { label: 'Updates', icon: 'cloud-download-outline', color: c.cyan, sub: `Build ${currentBuild()}`, onPress: updates },
     { label: 'Settings', icon: 'cog-outline', color: c.blue, onPress: () => go({ name: 'settings' }) },
   ];
@@ -107,16 +96,6 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
   return (
     <>
       <UpdateCard ready={ready} />
-      {!hasKey && (
-        <Card style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>Set up the AI (free)</T></View>
-          <T color={c.dim}>Get a free key, then paste it in Settings.</T>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Button ghost icon="open-in-new" title="Get key" onPress={() => Linking.openURL(PROVIDERS[getProvider()].keyUrl)} /></View>
-            <View style={{ flex: 1 }}><Button icon="cog-outline" title="Settings" onPress={() => go({ name: 'settings' })} /></View>
-          </View>
-        </Card>
-      )}
       <Strip segments={segments} value={seg} onChange={setSeg} />
       <View key={seg} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
         {tiles[Math.min(seg, tiles.length - 1)].map((t, i) => <Tile key={t.label} {...t} delay={stagger(i) * 0.8} />)}
