@@ -34,4 +34,4 @@ The AI only reads the sheet. It does not calculate marks. The score is calculate
 - Typecheck: `npm run typecheck`
 - APK: GitHub Actions → latest **Build APK** run → **MCQ-Grader-apk** artifact. The workflow also publishes the signed APK to the `latest-apk` release.
 
-The Worker has independent fake-KV and stubbed-fetch tests in `test/worker.test.ts`.
+The Worker has independent fake-KV and stubbed-fetch tests in `test/worker.test.ts`. The passcode check endpoint is `GET /admin/check`.
