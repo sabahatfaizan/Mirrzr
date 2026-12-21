@@ -11,7 +11,7 @@ type Go = (r: { name: 'scan' | 'results' | 'keys' | 'settings' | 'mykeys' } | { 
 type TileSpec = { label: string; icon: IconName; color: string; onPress: () => void; sub?: string };
 
 type Seg = { id: 'grade' | 'creator' | 'more'; label: string; icon: IconName; color: string };
-const GRADE: Seg = { id: 'grade', label: 'Grade', icon: 'check-decagram', color: '#ffffff' };
+const GRADE: Seg = { id: 'grade', label: 'Grade', icon: 'check-decagram', color: c.text };
 const CREATOR: Seg = { id: 'creator', label: 'Creator', icon: 'key-variant', color: c.mint };
 const MORE: Seg = { id: 'more', label: 'More', icon: 'tune-variant', color: c.orange };
 
@@ -23,17 +23,17 @@ function Strip({ segments, value, onChange }: { segments: Seg[]; value: number; 
   const seg = (w - 8) / segments.length;
   return (
     <View style={{ marginBottom: 8 }} onLayout={e => setW(e.nativeEvent.layout.width)}>
-      <View style={{ flexDirection: 'row', padding: 4, borderRadius: 16, backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep }}>
+      <View style={{ flexDirection: 'row', padding: 4, borderRadius: 16, backgroundColor: c.limeSoft, borderWidth: 1, borderColor: c.limeDeep }}>
         {w > 0 && (
           <Animated.View style={{ position: 'absolute', left: 4, top: 4, bottom: 4, width: seg, transform: [{ translateX: x.interpolate({ inputRange: [0, 1, 2], outputRange: [0, seg, seg * 2], extrapolate: 'clamp' }) }] }}>
-            <View style={{ flex: 1, borderRadius: 12, backgroundColor: '#6d44a3' }} />
-            <View style={{ position: 'absolute', alignSelf: 'center', bottom: -13, width: 14, height: 14, backgroundColor: '#6d44a3', transform: [{ rotate: '45deg' }], borderRadius: 2 }} />
+            <View style={{ flex: 1, borderRadius: 12, backgroundColor: c.lime }} />
+            <View style={{ position: 'absolute', alignSelf: 'center', bottom: -13, width: 14, height: 14, backgroundColor: c.lime, transform: [{ rotate: '45deg' }], borderRadius: 2 }} />
           </Animated.View>
         )}
         {segments.map((s, i) => (
           <Press key={s.id} onPress={() => onChange(i)} label={s.label} pressed={0.97} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14 }}>
             <Icon name={s.icon} size={20} color={s.color} />
-            <T bold={value === i} color={value === i ? '#fff' : c.dim}>{s.label}</T>
+            <T bold={value === i} color={value === i ? c.text : c.dim}>{s.label}</T>
           </Press>
         ))}
       </View>
@@ -77,13 +77,13 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
     { label: 'Scan Paper', icon: 'camera-outline', color: c.orange, onPress: () => go({ name: 'scan' }) },
     { label: 'Results', icon: 'clipboard-check-outline', color: c.mint, onPress: () => go({ name: 'results' }) },
     { label: 'Latest Result', icon: 'history', color: c.yellow, sub: latest ? `${latest.correct}/${latest.total}` : undefined, onPress: () => go(latest ? { name: 'result', exam: latest, attemptId: latest.attemptId } : { name: 'results' }) },
-    { label: 'Papers', icon: 'file-document-outline', color: c.purple, sub: level, onPress: () => go({ name: 'keys' }) },
+    { label: 'Papers', icon: 'file-document-outline', color: c.lime, sub: level, onPress: () => go({ name: 'keys' }) },
   ];
   const creatorTiles: TileSpec[] = [
     { label: 'Scan Answers', icon: 'camera-plus-outline', color: c.red, onPress: () => go({ name: 'addkeys', start: 'scan' }) },
     { label: 'Paste Answers', icon: 'clipboard-text-outline', color: c.cyan, onPress: () => go({ name: 'addkeys', start: 'paste' }) },
     { label: 'Import File', icon: 'file-upload-outline', color: c.blue, onPress: () => go({ name: 'addkeys', start: 'file' }) },
-    { label: 'My Keys', icon: 'key-outline', color: c.purple, onPress: () => go({ name: 'mykeys' }) },
+    { label: 'My Keys', icon: 'key-outline', color: c.lime, onPress: () => go({ name: 'mykeys' }) },
     { label: 'Back up', icon: 'cloud-upload-outline', color: c.mint, onPress: () => go({ name: 'settings' }) },
     { label: 'Restore', icon: 'backup-restore', color: c.orange, onPress: () => go({ name: 'settings' }) },
   ];
