@@ -31,13 +31,29 @@ function TabItem({ label, icon, iconOn, on, onPress }: { label: string; icon: Ic
   return (
     <Press onPress={onPress} label={label} pressed={0.9} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
       <View style={{ width: 60, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-        <Animated.View style={{ position: 'absolute', width: 60, height: 32, borderRadius: 16, backgroundColor: c.lime, opacity: v, transform: [{ scaleX: v }] }} />
         <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
           <Icon name={on ? iconOn : icon} size={24} color={on ? '#0B1020' : c.dim} />
         </Animated.View>
       </View>
       <T size={11} color={on ? c.text : c.dim} bold={on}>{label}</T>
     </Press>
+  );
+}
+
+function TabBar({ active, onPress }: { active: Tab; onPress: (name: Tab) => void }) {
+  const [width, setWidth] = useState(0);
+  const slide = useRef(new Animated.Value(0)).current;
+  const index = Math.max(0, tabs.findIndex(([name]) => name === active));
+  useEffect(() => {
+    if (!width) return;
+    const segment = width / tabs.length;
+    Animated.spring(slide, { toValue: index * segment + (segment - 60) / 2, useNativeDriver: true, speed: 17, bounciness: 7 }).start();
+  }, [index, width]);
+  return (
+    <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ position: 'relative', flexDirection: 'row', backgroundColor: c.bar, paddingVertical: 8 }}>
+      {width > 0 && <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 0, width: 60, height: 32, borderRadius: 16, backgroundColor: c.lime, transform: [{ translateX: slide }] }} />}
+      {tabs.map(([name, label, icon, iconOn]) => <TabItem key={name} label={label} icon={icon} iconOn={iconOn} on={active === name} onPress={() => onPress(name)} />)}
+    </View>
   );
 }
 
@@ -115,9 +131,7 @@ export default function App() {
           </Guard></FadeIn>}
         </ScrollView>
         {!!level && (
-          <View style={{ flexDirection: 'row', backgroundColor: c.bar, paddingVertical: 8 }}>
-            {tabs.map(([name, label, icon, iconOn]) => <TabItem key={name} label={label} icon={icon} iconOn={iconOn} on={active === name} onPress={() => tab(name)} />)}
-          </View>
+          <TabBar active={active} onPress={tab} />
         )}
       </SafeAreaView>
     </SafeAreaProvider>
