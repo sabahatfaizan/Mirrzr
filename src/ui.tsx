@@ -184,7 +184,7 @@ export const Title = ({ children }: { children: string }) => (
 );
 
 const s = StyleSheet.create({
-  card: { backgroundColor: c.card, borderRadius: 12, padding: 14, gap: 8, elevation: 3 },
+  card: { backgroundColor: c.card, borderRadius: 20, padding: 16, gap: 10, borderWidth: 1, borderColor: c.line, elevation: 5 },
   button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.lime, borderRadius: 15, paddingVertical: 13, paddingHorizontal: 18 },
   ghost: { backgroundColor: c.limeSoft, borderWidth: 1, borderColor: c.limeDeep },
   input: { color: c.text, backgroundColor: c.bar, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 11 },
