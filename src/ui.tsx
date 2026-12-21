@@ -1,12 +1,12 @@
-import { ActivityIndicator, Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { OTHER } from './data';
 
 export const c = {
-  bg: '#141414', bar: '#1a1a1a', card: '#1f1f1f', head: '#2a2a2a', line: '#333333', text: '#f1f1f1', dim: '#9a9a9a',
-  purple: '#8e5cc4', purpleDeep: '#5b3785', purpleSoft: '#2a2033', green: '#14b81f', red: '#f85552', cyan: '#1fb6d5', mint: '#3ecf8e',
-  orange: '#f5874f', yellow: '#d8c53a', blue: '#5b93f0',
+  bg: '#0B1020', bar: '#10182B', card: '#172139', head: '#202D46', line: '#31415E', text: '#F5F3E8', dim: '#A5B0C4',
+  lime: '#C6F432', limeDeep: '#91B51E', limeSoft: '#29351A', green: '#C6F432', red: '#FF6B68', cyan: '#52D6E8', mint: '#52D6E8',
+  orange: '#FF9A62', yellow: '#F5D76E', blue: '#78A9FF', coral: '#FF6B68', aqua: '#52D6E8',
 };
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 export const Icon = ({ name, size = 22, color = c.text }: { name: IconName; size?: number; color?: string }) =>
@@ -88,8 +88,8 @@ export const Card = ({ style, ...p }: ViewProps) => <View {...p} style={[s.card,
 export function Button({ title, onPress, disabled, busy, ghost, icon, label }: { title?: string; onPress: () => void; disabled?: boolean; busy?: boolean; ghost?: boolean; icon?: IconName; label?: string }) {
   return (
     <Press onPress={onPress} disabled={disabled || busy} label={label ?? title} style={[s.button, ghost ? s.ghost : null, disabled && { opacity: 0.45 }]}>
-      {busy ? <ActivityIndicator color="#fff" size="small" /> : icon ? <Icon name={icon} size={title ? 18 : 22} /> : null}
-      {title ? <T bold>{title}</T> : null}
+      {busy ? <ActivityIndicator color="#0B1020" size="small" /> : icon ? <Icon name={icon} size={title ? 18 : 22} color={ghost ? c.lime : '#0B1020'} /> : null}
+      {title ? <T bold color={ghost ? c.text : '#0B1020'}>{title}</T> : null}
     </Press>
   );
 }
@@ -101,14 +101,25 @@ export function Chips({ all, values, value, set }: { all: string; values: string
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {['', ...list].map(v => (
-        <Pressable key={v} onPress={() => set(v)} style={[s.chip, value === v && { backgroundColor: c.purple, borderColor: c.purple }]}>
+        <Pressable key={v} onPress={() => set(v)} style={[s.chip, value === v && { backgroundColor: c.lime, borderColor: c.lime }]}>
           <T size={13}>{v || all}</T>
         </Pressable>
       ))}
     </View>
   );
 }
-export const Logo = ({ size = 34 }: { size?: number }) => <Image source={require('../assets/logo.png')} style={{ width: size, height: size, borderRadius: size * 0.22 }} accessibilityLabel="MCQ Grader" />;
+export function Logo({ size = 34 }: { size?: number }) {
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 12 }).start(); }, []);
+  return (
+    <View accessibilityLabel="MCQ Grader" accessibilityRole="image" style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: c.lime, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{ width: size * 0.55, height: size * 0.55, transform: [{ scale: pop }] }}>
+        <View style={{ position: 'absolute', width: size * 0.16, height: size * 0.34, borderRadius: size * 0.08, backgroundColor: '#0B1020', left: size * 0.07, top: size * 0.19, transform: [{ rotate: '-43deg' }] }} />
+        <View style={{ position: 'absolute', width: size * 0.16, height: size * 0.57, borderRadius: size * 0.08, backgroundColor: '#0B1020', left: size * 0.31, top: -size * 0.01, transform: [{ rotate: '43deg' }] }} />
+      </Animated.View>
+    </View>
+  );
+}
 
 /** A dropdown. value '' means "all" (or nothing chosen). allowOther adds a typed entry; the typed text is passed to onChange. */
 export function Select({ label, value, options, onChange, allLabel, allowOther }: { label: string; value: string; options: string[]; onChange: (v: string) => void; allLabel?: string; allowOther?: boolean }) {
@@ -149,8 +160,8 @@ export function Select({ label, value, options, onChange, allLabel, allowOther }
 }
 const Row = ({ text, on, onPress }: { text: string; on: boolean; onPress: () => void }) => (
   <Pressable onPress={onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: 1, borderColor: c.line }}>
-    <T color={on ? c.purple : c.text} bold={on}>{text}</T>
-    {on && <Icon name="check" size={20} color={c.purple} />}
+    <T color={on ? c.lime : c.text} bold={on}>{text}</T>
+    {on && <Icon name="check" size={20} color={c.lime} />}
   </Pressable>
 );
 
@@ -158,8 +169,8 @@ const Row = ({ text, on, onPress }: { text: string; on: boolean; onPress: () => 
 export function BigAction({ icon, label, onPress, disabled, active }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; active?: boolean }) {
   return (
     <Press onPress={onPress} disabled={disabled} label={label} pressed={0.94}
-      style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 18, borderRadius: 14, backgroundColor: active ? c.purpleSoft : c.card, borderWidth: 1, borderColor: active ? c.purple : c.line, opacity: disabled ? 0.45 : 1 }}>
-      <Icon name={icon} size={32} color={c.purple} />
+      style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 18, borderRadius: 14, backgroundColor: active ? c.limeSoft : c.card, borderWidth: 1, borderColor: active ? c.lime : c.line, opacity: disabled ? 0.45 : 1 }}>
+      <Icon name={icon} size={32} color={c.lime} />
       <T size={13} bold>{label}</T>
     </Press>
   );
@@ -173,9 +184,9 @@ export const Title = ({ children }: { children: string }) => (
 );
 
 const s = StyleSheet.create({
-  card: { backgroundColor: c.card, borderRadius: 12, padding: 14, gap: 8, elevation: 3 },
-  button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.purple, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 18 },
-  ghost: { backgroundColor: c.purpleSoft, borderWidth: 1, borderColor: c.purpleDeep },
+  card: { backgroundColor: c.card, borderRadius: 20, padding: 16, gap: 10, borderWidth: 1, borderColor: c.line, elevation: 5 },
+  button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.lime, borderRadius: 15, paddingVertical: 13, paddingHorizontal: 18 },
+  ghost: { backgroundColor: c.limeSoft, borderWidth: 1, borderColor: c.limeDeep },
   input: { color: c.text, backgroundColor: c.bar, borderWidth: 1, borderColor: c.line, borderRadius: 8, padding: 11 },
   chip: { borderWidth: 1, borderColor: c.line, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14 },
 });

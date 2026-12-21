@@ -16,10 +16,10 @@ export default function UpdateCard({ ready }: { ready: boolean }) {
     <>
       <FadeIn>
         <Press onPress={() => setOpen(true)} pressed={0.98} label="Update ready">
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: c.purple, backgroundColor: c.purpleSoft }}>
-            <Pulse><Icon name="cloud-download-outline" size={28} color={c.purple} /></Pulse>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: c.lime, backgroundColor: c.limeSoft }}>
+            <Pulse><Icon name="cloud-download-outline" size={28} color={c.lime} /></Pulse>
             <View style={{ flex: 1 }}><T bold>Update ready</T><T size={12} color={c.dim}>{`Build ${up.build} · ${up.mb} MB`}</T></View>
-            <Icon name="chevron-right" color={c.purple} />
+            <Icon name="chevron-right" color={c.lime} />
           </Card>
         </Press>
       </FadeIn>
