@@ -7,11 +7,12 @@ import { Alert } from 'react-native';
 import { mergeSets, parseJson, toPicks, toSets } from './extract.ts';
 
 // Keys are typed in by the phone's owner and kept in encrypted storage. They are never in the code or the APK.
-export type Provider = 'gemini' | 'openai' | 'anthropic';
-export const PROVIDERS: Record<Provider, { label: string; model: string; hint: string; free: boolean }> = {
-  gemini: { label: 'Google Gemini (free)', model: 'gemini-2.5-flash', hint: 'Free key at aistudio.google.com/apikey. No card needed.', free: true },
-  openai: { label: 'OpenAI (ChatGPT)', model: 'gpt-4o-mini', hint: 'Key from platform.openai.com. Paid per scan, separate from a ChatGPT subscription.', free: false },
-  anthropic: { label: 'Anthropic (Claude)', model: 'claude-sonnet-5-5', hint: 'Key from console.anthropic.com. Paid per scan.', free: false },
+export type Provider = 'gemini' | 'groq' | 'openai' | 'anthropic';
+export const PROVIDERS: Record<Provider, { label: string; model: string; hint: string; free: boolean; keyUrl: string }> = {
+  gemini: { label: 'Google Gemini (free)', model: 'gemini-2.5-flash', hint: 'Free key at aistudio.google.com/apikey. No card needed.', free: true, keyUrl: 'https://aistudio.google.com/apikey' },
+  groq: { label: 'Groq (free)', model: 'qwen/qwen3.8-27b', hint: 'Free key at console.groq.com/keys. No card needed. Reads up to 5 pages at a time, photos only (no PDF).', free: true, keyUrl: 'https://console.groq.com/keys' },
+  openai: { label: 'OpenAI (ChatGPT)', model: 'gpt-4o-mini', hint: 'Key from platform.openai.com. Paid per scan, separate from a ChatGPT subscription.', free: false, keyUrl: 'https://platform.openai.com/api-keys' },
+  anthropic: { label: 'Anthropic (Claude)', model: 'claude-sonnet-5-5', hint: 'Key from console.anthropic.com. Paid per scan.', free: false, keyUrl: 'https://console.anthropic.com/settings/keys' },
 };
 const store = (k: string) => SecureStore.getItem(k) ?? '';
 export const getProvider = (): Provider => (store('provider') in PROVIDERS ? (store('provider') as Provider) : 'gemini');
@@ -63,13 +64,13 @@ export async function pickKeyFile(): Promise<{ name: string; block: Part } | nul
   return { name, block: { kind: 'text', text: await new File(uri).text() } };
 }
 
-const fail = (res: Response, body: any) => {
+const fail = (res: Response, body: any, who = 'Google') => {
   const raw = body?.error?.message ?? body?.error ?? '';
   const detail = typeof raw === 'string' ? raw.slice(0, 160) : '';
   if (res.status === 429) return new Error(/limit:\s*0/i.test(String(raw)) || /not available|no free/i.test(String(raw))
-    ? `Google gives this key no free use of this model. Make a new key at aistudio.google.com/apikey (choose "Create API key in new project") and paste it again. ${detail}`.trim()
-    : `Google says the free limit was reached. Wait a minute and try again. ${detail}`.trim());
-  if (res.status === 503 || res.status === 500) return new Error('Google\'s AI is busy right now. Wait a minute and try again.');
+    ? `${who} gives this key no free use of this model. Make a new key and paste it again. ${detail}`.trim()
+    : `${who} says the free limit was reached. Wait a minute and try again. ${detail}`.trim());
+  if (res.status === 503 || res.status === 500) return new Error(`${who}'s AI is busy right now. Wait a minute and try again.`);
   if (res.status === 401 || res.status === 403 || (res.status === 400 && /key/i.test(detail))) return new Error(`The AI did not accept your key. Check it in Settings. ${detail}`.trim());
   return new Error(`AI error ${res.status}. ${detail}`.trim());
 };
@@ -85,13 +86,21 @@ async function pickGeminiModel(key: string): Promise<string | null> {
   } catch { return null; }
 }
 
-const GEMINI_BACKUPS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
+// Models that read photos and are free. Free catalogues change, so when one is busy, gone or over its limit the next is tried.
+const BACKUPS: Partial<Record<Provider, string[]>> = {
+  gemini: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.0-flash'],
+  groq: ['qwen/qwen3.8-27b', 'qwen/qwen3.6-27b', 'meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct'],
+};
 
 // One call, whichever provider is chosen. Returns the reply text, which must be JSON.
 async function askModel(parts: Part[], prompt: string): Promise<string> {
   const provider = getProvider();
   const key = getApiKey(provider);
   if (!key) throw new Error(`Add your ${PROVIDERS[provider].label} key in Settings first.`);
+  if (provider === 'groq') {
+    if (parts.some(p => p.kind === 'pdf')) throw new Error('Groq cannot read PDFs. Use a photo of the page, or switch to Gemini in Settings.');
+    if (parts.filter(p => p.kind === 'image').length > 5) throw new Error('Groq reads up to 5 pages at a time. Scan fewer pages, or switch to Gemini in Settings.');
+  }
   const build = (model: string): { url: string; init: RequestInit } => {
     if (provider === 'gemini') return {
       url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -103,12 +112,12 @@ async function askModel(parts: Part[], prompt: string): Promise<string> {
         }),
       },
     };
-    if (provider === 'openai') return {
-      url: 'https://api.openai.com/v1/chat/completions',
+    if (provider === 'openai' || provider === 'groq') return {
+      url: provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions',
       init: {
         headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          model, temperature: 0, response_format: { type: 'json_object' },
+          model, temperature: 0, response_format: { type: 'json_object' }, ...(provider === 'groq' ? { max_completion_tokens: 8192 } : {}),
           messages: [{ role: 'user', content: [...parts.map(p => p.kind === 'text' ? { type: 'text', text: p.text }
             : p.kind === 'image' ? { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${p.data}` } }
             : { type: 'file', file: { filename: 'keys.pdf', file_data: `data:application/pdf;base64,${p.data}` } }), { type: 'text', text: prompt }] }],
@@ -130,29 +139,34 @@ async function askModel(parts: Part[], prompt: string): Promise<string> {
   const post = (model: string) => { const r = build(model); return fetch(r.url, { method: 'POST', ...r.init }).catch(() => { throw new Error('No connection. The AI needs internet.'); }); };
   const saved = getModel(provider);
   let res = await post(saved);
-  // Gemini models come and go and get busy. On "limit reached", "busy", or "not found" the other models are tried in turn,
-  // the saved one first, then the dependable ones; the one that works is remembered.
-  const retry = (r: Response) => [404, 429, 500, 503].includes(r.status);
-  if (provider === 'gemini' && retry(res)) {
+  // Free models come and go and get busy. On "limit reached", "busy", "not found" or "model retired" the other models are
+  // tried in turn, the saved one first; the one that works is remembered.
+  const backups = BACKUPS[provider];
+  const retry = async (r: Response) => {
+    if ([404, 429, 500, 503].includes(r.status)) return true;
+    if (r.status !== 400 || provider !== 'groq') return false;
+    return /model|decommission|support|vision|image/i.test(JSON.stringify(await r.clone().json().catch(() => ({}))));
+  };
+  if (backups && !res.ok && (await retry(res))) {
     const tried = [saved];
-    for (const alt of GEMINI_BACKUPS) {
+    for (const alt of backups) {
       if (tried.includes(alt)) continue;
       tried.push(alt);
       const next = await post(alt);
       if (next.ok) { setModel(provider, alt); res = next; break; }
-      if (!retry(next)) { res = next; break; }
+      if (!(await retry(next))) { res = next; break; }
     }
-    if (!res.ok && res.status === 404) {
+    if (provider === 'gemini' && !res.ok && res.status === 404) {
       const found = await pickGeminiModel(key);
       if (found && !tried.includes(found)) { const next = await post(found); if (next.ok) { setModel(provider, found); res = next; } }
     }
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw fail(res, body);
+  if (!res.ok) throw fail(res, body, provider === 'groq' ? 'Groq' : 'Google');
   const text = provider === 'gemini' ? body.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('')
-    : provider === 'openai' ? body.choices?.[0]?.message?.content
+    : provider === 'openai' || provider === 'groq' ? String(body.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')
     : body.content?.find((c: any) => c.type === 'text')?.text;
-  const stopped = provider === 'gemini' ? body.candidates?.[0]?.finishReason === 'MAX_TOKENS' : provider === 'openai' ? body.choices?.[0]?.finish_reason === 'length' : body.stop_reason === 'max_tokens';
+  const stopped = provider === 'gemini' ? body.candidates?.[0]?.finishReason === 'MAX_TOKENS' : provider === 'openai' || provider === 'groq' ? body.choices?.[0]?.finish_reason === 'length' : body.stop_reason === 'max_tokens';
   if (stopped) throw new Error('Too much in one file. Split it into smaller files.');
   if (!text) throw new Error('The AI sent nothing back. It may have blocked the file. Try another.');
   return text;

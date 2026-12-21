@@ -61,7 +61,7 @@ export default function Settings() {
       <FadeIn><Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>AI</T></View>
         <Input placeholder="Paste your key here" autoCapitalize="none" autoCorrect={false} secureTextEntry value={key} onChangeText={v => { setKey(v); setApiKey(provider, v); }} />
-        {provider === 'gemini' && <Button ghost icon="open-in-new" title="Get a free key" onPress={() => Linking.openURL('https://aistudio.google.com/apikey')} />}
+        <Button ghost icon="open-in-new" title={PROVIDERS[provider].free ? 'Get a free key' : 'Get a key'} onPress={() => Linking.openURL(PROVIDERS[provider].keyUrl)} />
         <Button icon="check-circle-outline" title={testing ? 'Testing…' : 'Test'} busy={testing} disabled={!key.trim() || testing} onPress={test} />
         <Press onPress={() => setMore(m => !m)} label="More" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
           <Icon name={more ? 'chevron-up' : 'chevron-down'} size={20} color={c.dim} />

@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from 'react';
 import { Alert, Animated, Linking, View } from 'react-native';
 import { Button, Card, FadeIn, Icon, Press, T, c, stagger, type IconName } from '../ui';
 import { listAttempts, listExams, type Exam } from '../db';
-import { getApiKey, testAi } from '../ai';
+import { PROVIDERS, getApiKey, getProvider, testAi } from '../ai';
 import UpdateCard from '../UpdateCard';
 import UpdateSheet from '../UpdateSheet';
 import { checkUpdate, currentBuild, type Update } from '../update';
@@ -111,7 +111,7 @@ export default function Home({ go, ready }: { go: Go; ready: boolean }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name="creation" color={c.purple} /><T bold>Set up the AI (free)</T></View>
           <T color={c.dim}>Get a free key, then paste it in Settings.</T>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Button ghost icon="open-in-new" title="Get key" onPress={() => Linking.openURL('https://aistudio.google.com/apikey')} /></View>
+            <View style={{ flex: 1 }}><Button ghost icon="open-in-new" title="Get key" onPress={() => Linking.openURL(PROVIDERS[getProvider()].keyUrl)} /></View>
             <View style={{ flex: 1 }}><Button icon="cog-outline" title="Settings" onPress={() => go({ name: 'settings' })} /></View>
           </View>
         </Card>

@@ -44,7 +44,7 @@ export function toPicks(json: any, total: number) {
   for (let q = 1; q <= total; q++) {
     const a = json?.answers?.[q];
     const flagged = json?.unclear?.map(Number).includes(q) || (a !== null && !normaliseLetter(a));
-    picks[q] = flagged ? null : normaliseLetter(a);
+    picks[q] = flagged ? null : normaliseLetter(a) ?? null;
     if (flagged) unclear.push(q);
   }
   return { picks, unclear };
