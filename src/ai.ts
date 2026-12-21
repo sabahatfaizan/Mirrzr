@@ -276,10 +276,12 @@ const GROUPS_NOTE = ' The images are in order. Each page image is immediately fo
  * of every page beside them. An answer is trusted only when both readings agree. Anything they disagree on is left empty
  * and marked for the student to confirm, so a misread mark is flagged instead of being scored.
  */
-export async function readSheet(images: string[], total: number, paper = '') {
+export async function readSheet(images: string[], total: number, paper = '', onProgress?: (stage: 'first' | 'second' | 'compare') => void) {
   const prompt = sheetPrompt(total, paper);
+  onProgress?.('first');
   const first = toPicks(await claude(images.map(image), prompt), total);
   try {
+    onProgress?.('second');
     const parts: Part[] = [];
     for (const img of images) {
       parts.push(image(img));
@@ -287,6 +289,7 @@ export async function readSheet(images: string[], total: number, paper = '') {
     }
     if (parts.length === images.length) throw new Error('The enlarged pieces could not be made.');
     const second = toPicks(await claude(parts, prompt + GROUPS_NOTE), total);
+    onProgress?.('compare');
     return { ...mergeReadings(first, second, total), checked: true, note: '' };
   } catch (e) {
     return { ...first, agreed: 0, checked: false, note: `The second check did not work (${(e as Error).message}) so this was read once. Check every answer.` };
