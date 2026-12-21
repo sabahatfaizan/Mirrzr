@@ -137,7 +137,7 @@ export default function AddKeys({ done, start }: { done: () => void; start?: 'sc
         </Card></FadeIn>
       ) : (
         <FadeIn><Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Icon name="shield-check" color={c.lime} size={23} />
+          <Icon name="shield-check-outline" color={c.lime} size={23} />
           <View style={{ flex: 1 }}><T bold>Admin verified</T><T size={11} color={c.dim}>Passcode stored securely on this phone.</T></View>
           <Press onPress={() => { void SecureStore.deleteItemAsync('admin_token'); setToken(''); setPasscode(''); setVerified(false); }} label="Forget passcode"><T size={12} color={c.red}>Forget</T></Press>
         </Card></FadeIn>
@@ -151,7 +151,7 @@ export default function AddKeys({ done, start }: { done: () => void; start?: 'sc
           {pages.length > 0 && <Card>
             <T bold>{pages.length} page(s) ready</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
-              {pages.map((page, i) => <View key={i} style={{ width: 44, height: 56, borderRadius: 7, backgroundColor: c.head, alignItems: 'center', justifyContent: 'center' }}><Icon name="file-image-outline" color={c.aqua} /><T size={10}>{i + 1}</T></View>)}
+              {pages.map((page, i) => <View key={i} style={{ width: 44, height: 56, borderRadius: 7, backgroundColor: c.head, alignItems: 'center', justifyContent: 'center' }}><Icon name="file-document-outline" color={c.aqua} /><T size={10}>{i + 1}</T></View>)}
             </View>
             <Button icon="text-box-search-outline" title={busy ? (progress || 'Reading…') : 'Read answer grids'} busy={busy} onPress={readScanned} />
           </Card>}
