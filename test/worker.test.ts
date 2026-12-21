@@ -59,7 +59,8 @@ test('admin can delete a paper by normalised code', async () => {
   const e = env();
   await worker.fetch(request('/library/papers', 'POST', { papers: [{ code: 'HSC-ICT', level: 'HSC', subject: 'ICT', key: 'AB' }] }, e.ADMIN_TOKEN), e);
   assert.equal((await worker.fetch(request('/library/papers/hsc%20ict', 'DELETE', undefined, e.ADMIN_TOKEN), e)).status, 200);
-  assert.equal((await worker.fetch(request('/library'), e)).json().then((v: any) => v.papers.length), 0);
+  const remaining = await (await worker.fetch(request('/library'), e)).json();
+  assert.equal(remaining.papers.length, 0);
 });
 
 test('AI endpoint forwards Gemini JSON and applies the device limit', async () => {
