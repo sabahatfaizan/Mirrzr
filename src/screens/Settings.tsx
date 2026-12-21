@@ -56,7 +56,7 @@ export default function Settings() {
           {LEVELS.map(l => (
             <Press key={l} onPress={() => { setLevel(l); setL(l); }} role="radio" state={{ selected: l === level }} label={l} pressed={0.97}
               style={{ flex: 1, alignItems: 'center', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: l === level ? c.lime : c.line, backgroundColor: l === level ? c.limeSoft : 'transparent' }}>
-              <T bold color={l === level ? '#d8b9ff' : c.text}>{l}</T>
+              <T bold color={l === level ? c.lime : c.text}>{l}</T>
             </Press>
           ))}
         </View>
